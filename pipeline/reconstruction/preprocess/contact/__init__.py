@@ -1,0 +1,1 @@
+"""Contact-label input format."""

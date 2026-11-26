@@ -1,0 +1,18 @@
+[submodule "submodules/sam-3d-body"]
+	path = submodules/sam-3d-body
+	url = https://github.com/facebookresearch/sam-3d-body.git
+[submodule "submodules/MHR"]
+	path = submodules/MHR
+	url = https://github.com/facebookresearch/MHR.git
+[submodule "submodules/sam3"]
+	path = submodules/sam3
+	url = https://github.com/facebookresearch/sam3.git
+[submodule "submodules/Depth-Anything-3"]
+	path = submodules/Depth-Anything-3
+	url = https://github.com/ByteDance-Seed/Depth-Anything-3.git
+[submodule "submodules/co-tracker"]
+	path = submodules/co-tracker
+	url = https://github.com/facebookresearch/co-tracker.git
+[submodule "submodules/Minimax-H3-Turbo"]
+	path = submodules/Minimax-H3-Turbo
+	url = https://github.com/ModelTC/Minimax-H3-Turbo.git

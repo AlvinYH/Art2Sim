@@ -1,0 +1,108 @@
+reconstruction:
+  optimization:
+    stages:
+      object_pose_recon:
+        phases:
+          joint_warm_start:
+            solver:
+              project_joint_limits_after_step: false
+              project_joint_limits_at_stage_end: true
+            loss:
+              active_part_track_3d:
+                visibility_weighting: uniform
+              contact: 0.0
+              no_contact_articulation:
+                enabled: true
+                source: contact_and_mask_motion
+                anchor_weight: 10000.0
+                velocity_weight: 0.0
+                hinge_deadzone_deg: 0.0
+                slider_deadzone_cm: 0.0
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.01
+                mask_motion_dilation_frames: 0
+          joint_search:
+            solver:
+              project_joint_limits_after_step: false
+            loss:
+              active_part_track_3d:
+                enabled: true
+                value: 2.0
+                mode: surface_f0
+                canonical_bind_frame: -1
+                visibility_weighting: uniform
+              contact: 0.0
+            frame_interval: 1
+            slider_search:
+              enabled: true
+              mask_loss_type: 3dhoi
+              track_3d_value: 2.0
+              initial_prior_weight: 0.0
+              track_2d_value: 0.0
+              track_2d_relative_value: 0.0
+          joint_refine:
+            solver:
+              project_joint_limits_after_step: false
+              project_joint_limits_at_stage_end: true
+            loss:
+              active_part_track_3d:
+                visibility_weighting: uniform
+              contact: 0.0
+              no_contact_articulation:
+                enabled: true
+                source: contact_and_mask_motion
+                anchor_weight: 10000.0
+                velocity_weight: 0.0
+                hinge_deadzone_deg: 0.0
+                slider_deadzone_cm: 0.0
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.01
+                mask_motion_dilation_frames: 0
+          active_part_refine:
+            solver:
+              project_joint_limits_after_step: false
+              project_joint_limits_at_stage_end: true
+              smooth_joint_start_ratio: 0.1
+              smooth_joint_ramp_iters: 80
+            loss:
+              active_part_track_3d:
+                mode: surface_f0
+                canonical_bind_frame: -1
+                binding_max_frames: 16
+                min_visible_frames: 10
+                min_bound_tracks: 6
+                min_motion_px: 3.0
+                visibility_weighting: sqrt_fraction
+              part_mask:
+                dir: ''
+              no_contact_articulation:
+                enabled: true
+                source: contact_and_mask_motion
+                anchor_weight: 10000.0
+                velocity_weight: 0.0
+                hinge_deadzone_deg: 0.0
+                slider_deadzone_cm: 0.0
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.01
+                mask_motion_dilation_frames: 0
+      hoi_align:
+        phases:
+          object_only_refine:
+            loss:
+              support_plane: 100000.0
+            optimize:
+              articulation: false
+          human_only_refine:
+            optimize:
+              articulation: false
+    occlusion:
+      enabled: true
+      active_hinge_only: true
+    loss:
+      active_part_track_3d:
+        mode: surface_f0
+        canonical_bind_frame: -1
+      part_mask:
+        value: 75.0
+    grasp:
+      asset_root: data/hoifhli_release/grasp_generation

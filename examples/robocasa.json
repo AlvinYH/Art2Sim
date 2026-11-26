@@ -1,0 +1,24 @@
+{
+  "case_id": "robocasa_demo",
+  "dataset": "robocasa",
+  "video": "video.mp4",
+  "asset": "asset/visual_asset.npz",
+  "world": {"ground_offset": 0.0},
+  "camera": {
+    "image_size": [832, 544],
+    "K": [[800.0, 0.0, 416.0], [0.0, 800.0, 272.0], [0.0, 0.0, 1.0]],
+    "T_c2w": [[1, 0, 0, 0], [0, 0, 1, -2], [0, -1, 0, 1.5], [0, 0, 0, 1]],
+    "T_w2c": [[1, 0, 0, 0], [0, 0, -1, 1.5], [0, 1, 0, 2], [0, 0, 0, 1]]
+  },
+  "target": {
+    "root_pose_world": {"translation": [0.0, 0.0, 0.0], "yaw_rad": 0.0},
+    "init_q": [{"name": "door_joint", "type": "revolute", "value": 0.0}]
+  },
+  "annotations": {
+    "object_mask_dir": "annotations/masks/full",
+    "active_part_mask_dir": "annotations/masks/active_part",
+    "contact_labels": "annotations/contact_labels.npz",
+    "active_joints": "annotations/active_joints.json",
+    "contact_vertices": "annotations/contact_vertices.npz"
+  }
+}

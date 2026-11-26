@@ -1,0 +1,14 @@
+{
+  "case_id": "d3dhoi_demo",
+  "dataset": "d3dhoi",
+  "video": "video.mp4",
+  "asset": "asset/visual_asset.npz",
+  "world": {"floor_supported": true},
+  "annotations": {
+    "object_mask_dir": "annotations/masks/full",
+    "active_part_mask_dir": "annotations/masks/active_part",
+    "contact_labels": "annotations/contact_labels.npz",
+    "active_joints": "annotations/active_joints.json",
+    "contact_vertices": "annotations/contact_vertices.npz"
+  }
+}

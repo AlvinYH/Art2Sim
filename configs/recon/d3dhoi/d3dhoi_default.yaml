@@ -1,0 +1,73 @@
+extends:
+  - ../shared/ours_core.yaml
+  - ../shared/articulation.yaml
+world:
+  # The shared default is overridden only by a case's explicit
+  # world.gravity_frame_source declaration.
+  gravity_frame_source: ground_plane
+  # world.floor_supported comes only from the case JSON and gates whether the
+  # target object may use the final human floor for grounded init/support losses.
+  support:
+    geometry_type: plane
+    plane_source: floor
+    plane_offset:
+reconstruction:
+  preprocess:
+    object_init:
+      method: mask_depth
+      joint_values: {}
+      frame_selection:
+        strategy: pre_track_motion_max_area
+        stride: 5
+        motion_threshold_px: 8.0
+        min_visible_tracks: 64
+        # Use the historical absolute threshold for dense tracks, but adapt to
+        # online sparse query sets instead of missing the true motion onset.
+        min_visible_fraction: 0.75
+        min_visible_floor: 8
+      # The method capability is globally enabled.  The case JSON's
+      # world.floor_supported flag gates execution without rewriting this YAML.
+      grounded_init:
+        enabled: true
+        target_gap_m: 0.0
+        # After the existing soft support refinement, mask_depth projects the
+        # selected floor-supported pose along the plane normal to this gap.
+        # The projection changes no rotation, yaw, scale, or joint value.
+        soft_support:
+          iterations: 120
+          opt_max_side: 480
+          lr_translation: 0.004
+          lr_scale: 0.004
+          max_translation_m: 0.25
+          max_log_scale: 0.20
+          mask_weight: 1.0
+          pointcloud_depth_weight: 0.0
+          support_weight: 0.5
+          support_beta_m: 0.02
+          translation_prior_weight: 0.01
+          scale_prior_weight: 0.01
+      yaw_seed:
+        strategy: human_facing
+        # One half turn around the human-facing estimate, inclusive: 36 seeds.
+        min_deg: -90.0
+        max_deg: 85.0
+        step_deg: 5.0
+      refine:
+        enabled: true
+        opt_max_side: 720
+        iterations: 200
+        lr_rotation: 0.01
+        lr_translation: 0.006
+        lr_scale: 0.01
+        max_translation_m: 0.18
+        max_log_scale: 0.3
+        mask_loss_type: d3dhoi
+        mask_weight: 1.0
+        rotation_mode: gravity_yaw_only
+        # Keep the 36 world-gravity yaw hypotheses distinct during refinement.
+        yaw_update: fixed
+        human_position_loss_weight: 0.75
+        pointcloud_depth_weight: 0.0
+        num_depth_samples: 3000
+        depth_trim_pct: 0.2
+        depth_visibility_tolerance_m: 0.02

@@ -1,0 +1,33 @@
+extends:
+  - ../shared/ours_core.yaml
+  - ../shared/articulation.yaml
+
+world:
+  gravity_frame_source: robocasa
+  robocasa_case_json: ''
+  support:
+    geometry_type: plane
+    plane_source: floor
+    plane_offset:
+
+reconstruction:
+  preprocess:
+    camera:
+      intrinsics_mode: supplied
+    object_init:
+      method: robocasa
+  optimization:
+    object_pose:
+      rotation:
+        mode: fixed
+      translation:
+        mode: fixed
+      scale:
+        mode: fixed
+    stages:
+      hoi_align:
+        phase_order: [human_only_refine]
+        phases:
+          object_only_refine:
+            object_residual:
+              translation_mode: fixed

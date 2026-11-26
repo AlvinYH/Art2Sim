@@ -1,0 +1,1303 @@
+reconstruction:
+  method_type: ours
+  num_frames: -1
+  static_cam: true
+  depth_mode: metric
+  preprocess:
+    overwrite: false
+    debug_mode: false
+    segmentation:
+      sam3_checkpoint_path: ''
+    motion:
+      enabled: true
+      model: sam3d_body
+      sam3d_body:
+        checkpoint: ckpts/sam3d_body/model.ckpt
+        mhr_model: ckpts/sam3d_body/assets/mhr_model.pt
+        max_frames: 0
+        batch_size: 32
+        smplx_batch_size: 256
+        world_finalize_mode: light_smooth
+        light_smooth:
+          passes: 5
+          translation_blend: 1.0
+          rotation_blend: 0.85
+          pose_blend: 0.65
+          hand_blend: 0.7
+          face_blend: 0.8
+          expression_blend: 0.8
+          betas_mode: mean
+        root_z_alignment:
+          static_speed_threshold_mps: 0.25
+          min_support_samples: 8
+          min_support_run_frames: 8
+      hand_refine:
+        enabled: false
+        refiner: hamer
+        batch_size: 16
+    depth:
+      enabled: true
+      retain_dense_depth: false
+      model: da3
+      da3:
+        model_dir: ckpts/depth_anything_3/DA3NESTED-GIANT-LARGE
+        process_res: 504
+        process_res_method: upper_bound_resize
+        confidence_quantile: 0.0
+        use_ray_pose: false
+        ref_view_strategy: saddle_balanced
+        streaming: true
+        chunk_size: 8
+        overlap: 4
+        scale_overlap: true
+    human_depth_alignment:
+      enabled: true
+      metric_alignment_scope: global
+      metric_fit: offset_only
+      max_pairs_per_frame: 10000
+      frame_index: -1
+      fit_downsample: 4
+      fit_stride: 8
+      render_batch_size: 16
+    tracks:
+      enabled: true
+      empty_when_disabled: false
+      model: cotracker3
+      cotracker3:
+        query_mask: objects/active_part
+        source_frame_policy: online_single_query_time
+        query_interval: 10
+        grid_size: 11
+        mask_erode_radius: 5
+        overwrite: false
+    object_init:
+      enabled: true
+      smplx_model_path: ckpts/body_model/smplx/SMPLX_NEUTRAL.npz
+    object_reference:
+      enabled: false
+  optimization:
+    resume_global_opt_result_path:
+    use_active_joints: true
+    solver:
+      random_seed: 5
+      use_rgb_optim_loss: false
+      num_opt_iters: 160
+      lr: 0.015
+      lr_decay_step_ratio: 0.9
+      lr_decay_gamma: 0.3
+      grad_clip_norm: 0.0
+      mask_center_warmup_ratio: 0.5
+      smooth_joint_start_ratio: 0.0
+      smooth_joint_ramp_iters: 0
+      full_sequence_joint_smooth: true
+      active_frame_sampling:
+        enabled: false
+        source: mask_motion
+        contact_dilation_frames: 0
+        mask_motion_threshold: 0.0
+        mask_motion_dilation_frames: 0
+        pre_pad: 0
+        post_pad: 0
+        min_frames: 1
+      project_joint_limits_after_step: false
+      project_joint_limits_at_stage_end: false
+      joint_parameterization:
+        mode: direct
+      depth_warmup_iters: 0
+      frame_batch_size: 32
+      frame_sampler: epoch_shuffle
+      frame_sampler_seed: 42
+      frame_indices:
+      render_chunk_size: 32
+      render_hoi: false
+    object_pose:
+      rotation:
+        mode: full_so3
+      translation:
+        mode: full_xyz
+      scale:
+        mode: linear
+        axes: xyz
+      articulation:
+        mode: direct
+    stages:
+      object_pose_recon:
+        enabled: true
+        phase_order:
+        - joint_warm_start
+        - joint_search
+        - joint_refine
+        - active_part_refine
+        phases:
+          joint_warm_start:
+            solver:
+              random_seed: 5
+              use_rgb_optim_loss: false
+              num_opt_iters: 80
+              lr: 0.01
+              lr_decay_step_ratio: 0.9
+              lr_decay_gamma: 0.3
+              grad_clip_norm: 0.0
+              mask_center_warmup_ratio: 0.5
+              smooth_joint_start_ratio: 0.0
+              smooth_joint_ramp_iters: 0
+              full_sequence_joint_smooth: true
+              active_frame_sampling:
+                enabled: false
+                source: mask_motion
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.08
+                mask_motion_dilation_frames: 0
+                pre_pad: 5
+                post_pad: 10
+                min_frames: 32
+              project_joint_limits_at_stage_end: false
+              joint_parameterization:
+                mode: direct
+                residual: true
+                hidden_dim: 64
+                num_layers: 3
+                emb_freqs: 10
+                zero_init: true
+                constrain_to_joint_limits: true
+                lr: 0.005
+              depth_warmup_iters: 0
+              frame_batch_size: 32
+              frame_sampler: epoch_shuffle
+              frame_sampler_seed: 42
+              frame_indices:
+              render_chunk_size: 32
+              render_hoi: false
+            loss:
+              limit: 10.0
+              smooth:
+                rot: 0.0
+                trans: 0.0
+                joint: 150.0
+              track_2d: 0.0
+              active_part_track_2d:
+                enabled: false
+                value: 0.0
+                canonical_bind_frame: 0
+                max_tracks: 512
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 7
+                min_motion_px: 0.0
+                motion_score_power: 1.0
+                huber_delta_px: 5.0
+              active_part_track_3d:
+                enabled: false
+                value: 0.0
+                mode: ref_transform
+                canonical_bind_frame: 0
+                max_tracks: 64
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 7
+                min_motion_px: 10.0
+                motion_score_power: 1.0
+                reference_frame_stride: 10
+                reference_include_last: true
+                exclude_same_reference_frame: true
+                reference_q_mode: qzero
+              rgb: 0.0
+              rgb_region: intersection
+              depth: 0.0
+              depth_loss_type: videoartgs_log_l1
+              depth_huber_delta: 5.0
+              depth_grad_scope: all
+              contact_region_topk: 0.0
+              human_keypoint2d: 0.0
+              grasp:
+                dis: 0.0
+                fc: 0.0
+                pen: 0.0
+                prior: 0.0
+                spen: 0.0
+              object_local_contact_region: 0.0
+              object_local_contact_temporal:
+                velocity: 0.0
+                acceleration: 0.0
+              no_contact_articulation:
+                enabled: false
+                source: contact
+                anchor_weight: 0.0
+                velocity_weight: 0.0
+                hinge_deadzone_deg: 0.0
+                slider_deadzone_cm: 0.0
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.0
+                mask_motion_dilation_frames: 0
+              anchor:
+                enabled: false
+                object_rotation: 0.0
+                object_translation: 0.0
+                object_joint: 0.0
+                object_joint_phase:
+                  enabled: false
+                  pre_contact: 1.0
+                  active_contact: 1.0
+                  post_contact: 1.0
+                object_scale: 0.0
+                human_root: 0.0
+                human_body: 0.0
+                human_arm: 0.0
+                human_hand: 0.0
+                human_wrist: 0.0
+              human_temporal:
+                joint_velocity: 0.0
+                joint_acceleration: 0.0
+                rotation_velocity: 0.0
+                rotation_acceleration: 0.0
+              human_temporal_excess:
+                body_joint_jerk: 0.0
+                hand_joint_jerk: 0.0
+                rotation_jerk: 0.0
+                margin_ratio: 1.0
+              support_plane: 0.0
+              object_upright: 100.0
+              object_upright_margin_deg: 5.0
+              object_upright_target: support_plane
+              penetration: 0.0
+              hfacing: 0.5
+              mask:
+                value: 80.0
+                center: 0.05
+                type: d3dhoi
+                supervision_max_frames: 0
+                loss_resolution: 0
+              part_mask:
+                value: 0.0
+                type: silhouette_dice
+                dir: masks/objects/active_part
+                link_selection: active_joints
+                link_names: []
+                min_area_px: 64.0
+                supervision_max_frames: 0
+            optimize:
+              rotation: false
+              translation: false
+              scale: false
+              articulation: true
+          joint_search:
+            solver:
+              random_seed: 5
+              use_rgb_optim_loss: false
+              num_opt_iters: 80
+              lr: 0.01
+              lr_decay_step_ratio: 0.9
+              lr_decay_gamma: 0.3
+              grad_clip_norm: 0.0
+              mask_center_warmup_ratio: 0.5
+              smooth_joint_start_ratio: 0.0
+              smooth_joint_ramp_iters: 0
+              full_sequence_joint_smooth: true
+              active_frame_sampling:
+                enabled: false
+                source: mask_motion
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.08
+                mask_motion_dilation_frames: 0
+                pre_pad: 5
+                post_pad: 10
+                min_frames: 32
+              project_joint_limits_at_stage_end: false
+              joint_parameterization:
+                mode: direct
+                residual: true
+                hidden_dim: 64
+                num_layers: 3
+                emb_freqs: 10
+                zero_init: true
+                constrain_to_joint_limits: true
+                lr: 0.005
+              depth_warmup_iters: 0
+              frame_batch_size: 32
+              frame_sampler: epoch_shuffle
+              frame_sampler_seed: 42
+              frame_indices:
+              render_chunk_size: 32
+              render_hoi: false
+            loss:
+              limit: 0.0
+              smooth:
+                rot: 0.0
+                trans: 0.0
+                joint: 0.0
+              track_2d: 0.0
+              active_part_track_2d:
+                enabled: false
+                value: 0.0
+                canonical_bind_frame: 0
+                max_tracks: 512
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 7
+                min_motion_px: 0.0
+                motion_score_power: 1.0
+                huber_delta_px: 5.0
+              active_part_track_3d:
+                canonical_bind_frame: 0
+                max_tracks: 64
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 7
+                min_motion_px: 10.0
+                motion_score_power: 1.0
+                reference_frame_stride: 10
+                reference_include_last: true
+                exclude_same_reference_frame: true
+              rgb: 0.0
+              rgb_region: intersection
+              depth: 0.0
+              depth_loss_type: videoartgs_log_l1
+              depth_huber_delta: 5.0
+              depth_grad_scope: all
+              contact_region_topk: 0.0
+              human_keypoint2d: 0.0
+              grasp:
+                dis: 0.0
+                fc: 0.0
+                pen: 0.0
+                prior: 0.0
+                spen: 0.0
+              object_local_contact_region: 0.0
+              object_local_contact_temporal:
+                velocity: 0.0
+                acceleration: 0.0
+              no_contact_articulation:
+                enabled: false
+                source: contact
+                anchor_weight: 0.0
+                velocity_weight: 0.0
+                hinge_deadzone_deg: 0.0
+                slider_deadzone_cm: 0.0
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.0
+                mask_motion_dilation_frames: 0
+              anchor:
+                enabled: false
+                object_rotation: 0.0
+                object_translation: 0.0
+                object_joint: 0.0
+                object_joint_phase:
+                  enabled: false
+                  pre_contact: 1.0
+                  active_contact: 1.0
+                  post_contact: 1.0
+                object_scale: 0.0
+                human_root: 0.0
+                human_body: 0.0
+                human_arm: 0.0
+                human_hand: 0.0
+                human_wrist: 0.0
+              human_temporal:
+                joint_velocity: 0.0
+                joint_acceleration: 0.0
+                rotation_velocity: 0.0
+                rotation_acceleration: 0.0
+              human_temporal_excess:
+                body_joint_jerk: 0.0
+                hand_joint_jerk: 0.0
+                rotation_jerk: 0.0
+                margin_ratio: 1.0
+              support_plane: 0.0
+              object_upright: 0.0
+              object_upright_margin_deg: 5.0
+              object_upright_target: support_plane
+              penetration: 0.0
+              hfacing: 0.0
+              mask:
+                value: 80.0
+                center: 0.0
+                type: d3dhoi
+                supervision_max_frames: 0
+                loss_resolution: 0
+              part_mask:
+                value: 0.0
+                type: silhouette_dice
+                dir: masks/objects/active_part
+                link_selection: active_joints
+                link_names: []
+                min_area_px: 64.0
+                supervision_max_frames: 0
+            search_frame_source: stride
+            interpolate_unsearched: true
+            w_temporal: 0.04
+            search:
+              grid_samples: 41
+          joint_refine:
+            solver:
+              random_seed: 5
+              use_rgb_optim_loss: false
+              num_opt_iters: 80
+              lr: 0.01
+              lr_decay_step_ratio: 0.9
+              lr_decay_gamma: 0.3
+              grad_clip_norm: 0.0
+              mask_center_warmup_ratio: 0.5
+              smooth_joint_start_ratio: 0.0
+              smooth_joint_ramp_iters: 0
+              full_sequence_joint_smooth: true
+              active_frame_sampling:
+                enabled: false
+                source: mask_motion
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.08
+                mask_motion_dilation_frames: 0
+                pre_pad: 5
+                post_pad: 10
+                min_frames: 32
+              project_joint_limits_at_stage_end: false
+              joint_parameterization:
+                mode: direct
+                residual: true
+                hidden_dim: 64
+                num_layers: 3
+                emb_freqs: 10
+                zero_init: true
+                constrain_to_joint_limits: true
+                lr: 0.005
+              depth_warmup_iters: 0
+              frame_batch_size: 32
+              frame_sampler: epoch_shuffle
+              frame_sampler_seed: 42
+              frame_indices:
+              render_chunk_size: 32
+              render_hoi: false
+            loss:
+              limit: 10.0
+              smooth:
+                rot: 0.0
+                trans: 0.0
+                joint: 150.0
+              track_2d: 0.0
+              active_part_track_2d:
+                enabled: false
+                value: 0.0
+                canonical_bind_frame: 0
+                max_tracks: 512
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 7
+                min_motion_px: 0.0
+                motion_score_power: 1.0
+                huber_delta_px: 5.0
+              active_part_track_3d:
+                enabled: false
+                value: 0.0
+                mode: ref_transform
+                canonical_bind_frame: 0
+                max_tracks: 64
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 7
+                min_motion_px: 10.0
+                motion_score_power: 1.0
+                reference_frame_stride: 10
+                reference_include_last: true
+                exclude_same_reference_frame: true
+                reference_q_mode: qzero
+              rgb: 0.0
+              rgb_region: intersection
+              depth: 0.0
+              depth_loss_type: videoartgs_log_l1
+              depth_huber_delta: 5.0
+              depth_grad_scope: all
+              contact_region_topk: 0.0
+              human_keypoint2d: 0.0
+              grasp:
+                dis: 0.0
+                fc: 0.0
+                pen: 0.0
+                prior: 0.0
+                spen: 0.0
+              object_local_contact_region: 0.0
+              object_local_contact_temporal:
+                velocity: 0.0
+                acceleration: 0.0
+              no_contact_articulation:
+                enabled: false
+                source: contact
+                anchor_weight: 0.0
+                velocity_weight: 0.0
+                hinge_deadzone_deg: 0.0
+                slider_deadzone_cm: 0.0
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.0
+                mask_motion_dilation_frames: 0
+              anchor:
+                enabled: false
+                object_rotation: 0.0
+                object_translation: 0.0
+                object_joint: 0.0
+                object_joint_phase:
+                  enabled: false
+                  pre_contact: 1.0
+                  active_contact: 1.0
+                  post_contact: 1.0
+                object_scale: 0.0
+                human_root: 0.0
+                human_body: 0.0
+                human_arm: 0.0
+                human_hand: 0.0
+                human_wrist: 0.0
+              human_temporal:
+                joint_velocity: 0.0
+                joint_acceleration: 0.0
+                rotation_velocity: 0.0
+                rotation_acceleration: 0.0
+              human_temporal_excess:
+                body_joint_jerk: 0.0
+                hand_joint_jerk: 0.0
+                rotation_jerk: 0.0
+                margin_ratio: 1.0
+              support_plane: 0.0
+              object_upright: 0.0
+              object_upright_margin_deg: 5.0
+              object_upright_target: support_plane
+              penetration: 0.0
+              hfacing: 0.5
+              mask:
+                value: 80.0
+                center: 0.05
+                type: d3dhoi
+                supervision_max_frames: 0
+                loss_resolution: 0
+              part_mask:
+                value: 0.0
+                type: silhouette_dice
+                dir: masks/objects/active_part
+                link_selection: active_joints
+                link_names: []
+                min_area_px: 64.0
+                supervision_max_frames: 0
+            optimize:
+              rotation: false
+              translation: false
+              scale: false
+              articulation: true
+          active_part_refine:
+            solver:
+              random_seed: 5
+              use_rgb_optim_loss: false
+              num_opt_iters: 160
+              lr: 0.015
+              lr_decay_step_ratio: 0.9
+              lr_decay_gamma: 0.3
+              grad_clip_norm: 0.0
+              mask_center_warmup_ratio: 0.5
+              smooth_joint_start_ratio: 0.0
+              smooth_joint_ramp_iters: 0
+              full_sequence_joint_smooth: true
+              active_frame_sampling:
+                enabled: false
+                source: mask_motion
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.08
+                mask_motion_dilation_frames: 0
+                pre_pad: 5
+                post_pad: 10
+                min_frames: 32
+              project_joint_limits_at_stage_end: false
+              joint_parameterization:
+                mode: direct
+                residual: true
+                hidden_dim: 64
+                num_layers: 3
+                emb_freqs: 10
+                zero_init: true
+                constrain_to_joint_limits: true
+                lr: 0.005
+              depth_warmup_iters: 0
+              frame_batch_size: 32
+              frame_sampler: epoch_shuffle
+              frame_sampler_seed: 42
+              frame_indices:
+              render_chunk_size: 32
+              render_hoi: false
+            loss:
+              limit: 10.0
+              smooth:
+                rot: 0.0
+                trans: 0.0
+                joint: 9000.0
+              track_2d: 0.0
+              active_part_track_2d:
+                enabled: false
+                value: 0.0
+                canonical_bind_frame: 0
+                max_tracks: 512
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 7
+                min_motion_px: 0.0
+                motion_score_power: 1.0
+                huber_delta_px: 5.0
+              active_part_track_3d:
+                enabled: true
+                value: 2.0
+                canonical_bind_frame: 0
+                max_tracks: 64
+                visible_binding_window_radius_px: 7
+                motion_score_power: 1.0
+                reference_frame_stride: 10
+                reference_include_last: true
+                exclude_same_reference_frame: true
+              rgb: 0.0
+              rgb_region: intersection
+              depth: 0.0
+              depth_loss_type: videoartgs_log_l1
+              depth_huber_delta: 5.0
+              depth_grad_scope: all
+              contact: 0.0
+              contact_region_topk: 0.0
+              human_keypoint2d: 0.0
+              grasp:
+                dis: 0.0
+                fc: 0.0
+                pen: 0.0
+                prior: 0.0
+                spen: 0.0
+              object_local_contact_region: 0.0
+              object_local_contact_temporal:
+                velocity: 0.0
+                acceleration: 0.0
+              no_contact_articulation:
+                enabled: false
+                source: contact
+                anchor_weight: 0.0
+                velocity_weight: 0.0
+                hinge_deadzone_deg: 0.0
+                slider_deadzone_cm: 0.0
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.0
+                mask_motion_dilation_frames: 0
+              anchor:
+                enabled: false
+                object_rotation: 0.0
+                object_translation: 0.0
+                object_joint: 0.0
+                object_joint_phase:
+                  enabled: false
+                  pre_contact: 1.0
+                  active_contact: 1.0
+                  post_contact: 1.0
+                object_scale: 0.0
+                human_root: 0.0
+                human_body: 0.0
+                human_arm: 0.0
+                human_hand: 0.0
+                human_wrist: 0.0
+              human_temporal:
+                joint_velocity: 0.0
+                joint_acceleration: 0.0
+                rotation_velocity: 0.0
+                rotation_acceleration: 0.0
+              human_temporal_excess:
+                body_joint_jerk: 0.0
+                hand_joint_jerk: 0.0
+                rotation_jerk: 0.0
+                margin_ratio: 1.0
+              support_plane: 0.0
+              object_upright: 0.0
+              object_upright_margin_deg: 5.0
+              object_upright_target: support_plane
+              penetration: 0.0
+              hfacing: 0.0
+              mask:
+                value: 0.0
+                center: 0.0
+                type: d3dhoi
+                supervision_max_frames: 0
+                loss_resolution: 0
+              part_mask:
+                value: 0.0
+                type: 3dhoi
+                link_selection: active_joints
+                link_names: []
+                min_area_px: 64.0
+                supervision_max_frames: 0
+            optimize:
+              rotation: false
+              translation: false
+              scale: false
+              articulation: true
+      hoi_align:
+        enabled: true
+        random_seed: 42
+        phase_order:
+        - object_only_refine
+        - human_only_refine
+        phases:
+          object_only_refine:
+            resume_human_refine_state: false
+            human_parameterization:
+              mode: direct
+              root_translation_mode: per_frame
+              root_orientation_mode: fixed
+              spline:
+                body_spacing: 20
+                hand_spacing: 12
+                residual: true
+                zero_init: true
+                init_from_base: false
+            solver:
+              num_opt_iters: 200
+              use_rgb_optim_loss: false
+              object_lr: 0.00035
+              object_articulation_lr: 0.002
+              human_root_translation_lr: 0.0
+              human_root_orientation_lr: 0.0
+              human_body_lr: 0.0
+              human_hand_lr: 0.0
+              lr_decay_step_ratio: 0.9
+              lr_decay_gamma: 0.5
+              grad_clip_norm: 1.0
+              joint_parameterization:
+                mode: direct
+              frame_batch_size: 32
+              frame_sampler: epoch_shuffle
+              frame_sampler_seed: 83
+              render_chunk_size: 32
+              select_best_full_sequence: false
+              select_best_full_sequence_every: 10
+            optimize:
+              rotation: true
+              translation: true
+              scale: true
+              articulation: false
+              human_root: false
+              human_body: false
+              human_arm: false
+              human_hand: false
+            object_residual:
+              translation_mode: shared_xyz
+              clamp_translation: true
+              max_translation_cm: 20.0
+            loss:
+              limit: 100.0
+              smooth:
+                rot: 0.0
+                trans: 0.0
+                joint: 90000.0
+              track_2d: 0.0
+              active_part_track_2d:
+                enabled: false
+                value: 0.0
+                canonical_bind_frame: 0
+                max_tracks: 512
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 5
+                min_motion_px: 0.0
+                motion_score_power: 1.0
+                huber_delta_px: 5.0
+              active_part_track_3d:
+                enabled: false
+                value: 0.0
+                mode: ref_transform
+                canonical_bind_frame: 0
+                max_tracks: 64
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 7
+                min_motion_px: 10.0
+                motion_score_power: 1.0
+                reference_frame_stride: 10
+                reference_include_last: true
+                exclude_same_reference_frame: true
+                reference_q_mode: qzero
+              rgb: 0.0
+              rgb_region: intersection
+              depth: 0.0
+              depth_loss_type: videoartgs_log_l1
+              depth_huber_delta: 5.0
+              depth_grad_scope: all
+              contact: 8000.0
+              contact_region_topk: 0.0
+              sdf_pen: 3000.0
+              human_keypoint2d: 0.0
+              object_upright: 0.0
+              object_upright_target: support_plane
+              object_upright_margin_deg: 5.0
+              grasp:
+                dis: 800.0
+                fc: 0.2
+                pen: 360.0
+                prior: 2.0
+                spen: 1.0
+              object_local_contact_region: 0.0
+              object_local_contact_temporal:
+                velocity: 0.0
+                acceleration: 0.0
+              no_contact_articulation:
+                enabled: false
+                source: contact
+                anchor_weight: 0.0
+                velocity_weight: 0.0
+                hinge_deadzone_deg: 0.0
+                slider_deadzone_cm: 0.0
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.0
+                mask_motion_dilation_frames: 0
+              anchor:
+                enabled: false
+                object_rotation: 0.0
+                object_translation: 20.0
+                object_joint: 60.0
+                object_joint_phase:
+                  enabled: false
+                  pre_contact: 1.0
+                  active_contact: 1.0
+                  post_contact: 1.0
+                object_scale: 20.0
+                human_root: 0.0
+                human_body: 0.0
+                human_arm: 0.0
+                human_hand: 0.0
+                human_wrist: 0.0
+              human_temporal:
+                joint_velocity: 0.0
+                joint_acceleration: 0.0
+                rotation_velocity: 0.0
+                rotation_acceleration: 0.0
+              human_temporal_excess:
+                body_joint_jerk: 0.0
+                hand_joint_jerk: 0.0
+                rotation_jerk: 0.0
+                margin_ratio: 1.0
+              penetration: 0.0
+              hfacing: 0.0
+              mask:
+                value: 0.0
+                center: 0.0
+                type: silhouette_dice
+                supervision_max_frames: 0
+                loss_resolution: 0
+              part_mask:
+                value: 0.0
+                type: silhouette_dice
+                dir: masks/objects/active_part
+                link_selection: active_joints
+                link_names: []
+                min_area_px: 64.0
+                supervision_max_frames: 0
+            loss_aggregation:
+              topk:
+                enabled: false
+                fraction: 1.0
+                min_frames: 1
+                terms:
+                  contact: false
+                  contact_region_topk: false
+                  grasp_dis: false
+                  grasp_pen: false
+                  object_local_contact_region: false
+            object_local_contact_region:
+              reference_result_path: ''
+              reference_use_human_refine: false
+              auto_window_min_active_labels: 1
+              auto_window_min_frames: 1
+              auto_window_max_rigid_translation_drift_cm: 2.0
+              auto_window_max_rigid_rotation_drift_deg: 5.0
+              auto_window_max_hinge_drift_deg: 8.0
+              auto_window_max_slider_drift_cm: 2.0
+              reference_mode: window
+              max_samples_per_label: 64
+              global_max_samples: 256
+              reference_max_distance_cm: 50.0
+              reference_signed_side_prune_enabled: false
+              reference_signed_side_prune_margin_cm: 0.0
+              signed_side_weight: 0.0
+              signed_side_margin_cm: 0.25
+              coverage_weight: 0.0
+              coverage_topk_fraction: 1.0
+              coverage_radius_cm: 0.0
+              global_signed_side_weight: 0.0
+              global_signed_side_margin_cm: 0.0
+              global_region_distance_weight: 0.0
+              global_region_coverage_weight: 0.0
+              global_region_coverage_topk_fraction: 1.0
+              global_region_coverage_radius_cm: 0.0
+              global_region_signed_side_weight: 0.0
+              global_region_signed_side_margin_cm: 0.0
+          human_only_refine:
+            resume_human_refine_state: false
+            human_parameterization:
+              mode: spline
+              root_translation_mode: shared_xyz
+              root_orientation_mode: fixed
+              spline:
+                body_spacing: 16
+                hand_spacing: 12
+                residual: true
+                zero_init: true
+                init_from_base: false
+            solver:
+              num_opt_iters: 800
+              use_rgb_optim_loss: false
+              object_lr: 0.0
+              object_articulation_lr: 0.0
+              human_root_translation_lr: 0.00055
+              human_root_orientation_lr: 0.0
+              human_body_lr: 0.01
+              human_hand_lr: 0.0005
+              lr_decay_step_ratio: 0.9
+              lr_decay_gamma: 0.5
+              grad_clip_norm: 1.0
+              joint_parameterization:
+                mode: direct
+              frame_batch_size: 32
+              frame_sampler: epoch_shuffle
+              frame_sampler_seed: 83
+              render_chunk_size: 32
+              select_best_full_sequence: false
+              select_best_full_sequence_every: 10
+            optimize:
+              rotation: true
+              translation: true
+              scale: false
+              articulation: false
+              human_root: false
+              human_body: false
+              human_arm: true
+              human_hand: true
+            object_residual:
+              translation_mode: fixed
+              clamp_translation: false
+              max_translation_cm: 0.0
+            loss:
+              limit: 100.0
+              smooth:
+                rot: 0.0
+                trans: 0.0
+                joint: 60.0
+              track_2d: 0.0
+              active_part_track_2d:
+                enabled: false
+                value: 0.0
+                canonical_bind_frame: 0
+                max_tracks: 512
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 5
+                min_motion_px: 0.0
+                motion_score_power: 1.0
+                huber_delta_px: 5.0
+              active_part_track_3d:
+                enabled: false
+                value: 0.0
+                mode: ref_transform
+                canonical_bind_frame: 0
+                max_tracks: 64
+                min_visible_frames: 15
+                min_bound_tracks: 32
+                visible_binding_window_radius_px: 7
+                min_motion_px: 10.0
+                motion_score_power: 1.0
+                reference_frame_stride: 10
+                reference_include_last: true
+                exclude_same_reference_frame: true
+                reference_q_mode: qzero
+              rgb: 0.0
+              rgb_region: intersection
+              depth: 0.0
+              depth_loss_type: videoartgs_log_l1
+              depth_huber_delta: 5.0
+              depth_grad_scope: all
+              contact: 8000.0
+              contact_region_topk: 0.0
+              sdf_pen: 3000.0
+              human_keypoint2d: 0.0
+              object_upright: 0.0
+              object_upright_target: support_plane
+              object_upright_margin_deg: 5.0
+              grasp:
+                dis: 3200.0
+                fc: 0.2
+                pen: 360.0
+                prior: 5.0
+                spen: 1000.0
+              object_local_contact_region: 0.0
+              object_local_contact_temporal:
+                velocity: 0.0
+                acceleration: 0.0
+              no_contact_articulation:
+                enabled: false
+                source: contact
+                anchor_weight: 0.0
+                velocity_weight: 0.0
+                hinge_deadzone_deg: 0.0
+                slider_deadzone_cm: 0.0
+                contact_dilation_frames: 0
+                mask_motion_threshold: 0.0
+                mask_motion_dilation_frames: 0
+              anchor:
+                enabled: false
+                object_rotation: 0.0
+                object_translation: 0.0
+                object_joint: 0.0
+                object_joint_phase:
+                  enabled: false
+                  pre_contact: 1.0
+                  active_contact: 1.0
+                  post_contact: 1.0
+                object_scale: 0.0
+                human_root: 1200.0
+                human_body: 0.0
+                human_arm: 60.0
+                human_hand: 360.0
+                human_wrist: 150.0
+              human_temporal:
+                joint_velocity: 60.0
+                joint_acceleration: 2400.0
+                rotation_velocity: 60.0
+                rotation_acceleration: 2400.0
+              human_temporal_excess:
+                body_joint_jerk: 0.0
+                hand_joint_jerk: 0.0
+                rotation_jerk: 0.0
+                margin_ratio: 1.25
+              support_plane: 0.0
+              penetration: 0.0
+              hfacing: 0.0
+              mask:
+                value: 0.0
+                center: 0.0
+                type: silhouette_dice
+                supervision_max_frames: 0
+                loss_resolution: 0
+              part_mask:
+                value: 0.0
+                type: silhouette_dice
+                dir: masks/objects/active_part
+                link_selection: active_joints
+                link_names: []
+                min_area_px: 64.0
+                supervision_max_frames: 0
+            loss_aggregation:
+              topk:
+                enabled: false
+                fraction: 1.0
+                min_frames: 1
+                terms:
+                  contact: false
+                  contact_region_topk: false
+                  grasp_dis: false
+                  grasp_pen: false
+                  object_local_contact_region: false
+            object_local_contact_region:
+              reference_result_path: ''
+              reference_use_human_refine: false
+              auto_window_min_active_labels: 1
+              auto_window_min_frames: 1
+              auto_window_max_rigid_translation_drift_cm: 2.0
+              auto_window_max_rigid_rotation_drift_deg: 5.0
+              auto_window_max_hinge_drift_deg: 8.0
+              auto_window_max_slider_drift_cm: 2.0
+              reference_mode: window
+              max_samples_per_label: 64
+              global_max_samples: 256
+              reference_max_distance_cm: 50.0
+              reference_signed_side_prune_enabled: false
+              reference_signed_side_prune_margin_cm: 0.0
+              signed_side_weight: 0.0
+              signed_side_margin_cm: 0.25
+              coverage_weight: 0.0
+              coverage_topk_fraction: 1.0
+              coverage_radius_cm: 0.0
+              global_signed_side_weight: 0.0
+              global_signed_side_margin_cm: 0.0
+              global_region_distance_weight: 0.0
+              global_region_coverage_weight: 0.0
+              global_region_coverage_topk_fraction: 1.0
+              global_region_coverage_radius_cm: 0.0
+              global_region_signed_side_weight: 0.0
+              global_region_signed_side_margin_cm: 0.0
+    robust:
+      huber_delta: 5.0
+      max_corr_dist: 30.0
+      ransac:
+        iterations: 500
+        inlier_threshold: 5.0
+        min_points: 8
+    occlusion:
+      human_mask_dilation_px: 8
+      apply_to_mask_loss: true
+      apply_to_depth_loss: true
+    loss:
+      limit: 10.0
+      smooth:
+        rot: 0.0
+        trans: 0.0
+        joint: 9000.0
+      track_2d: 0.0
+      active_part_track_2d:
+        enabled: false
+        value: 0.0
+        canonical_bind_frame: 0
+        max_tracks: 512
+        min_visible_frames: 15
+        min_bound_tracks: 32
+        visible_binding_window_radius_px: 5
+        min_motion_px: 0.0
+        motion_score_power: 1.0
+        huber_delta_px: 5.0
+      active_part_track_3d:
+        enabled: true
+        value: 2.0
+        canonical_bind_frame: 0
+        max_tracks: 64
+        min_visible_frames: 15
+        min_bound_tracks: 32
+        visible_binding_window_radius_px: 7
+        min_motion_px: 10.0
+        motion_score_power: 1.0
+        reference_frame_stride: 10
+        reference_include_last: true
+        exclude_same_reference_frame: true
+      rgb: 0.0
+      rgb_region: intersection
+      depth: 1.0
+      depth_loss_type: videoartgs_log_l1
+      depth_huber_delta: 5.0
+      depth_grad_scope: all
+      contact: 0.0
+      contact_region_topk: 0.0
+      human_keypoint2d: 0.0
+      grasp:
+        dis: 0.0
+        fc: 0.0
+        pen: 0.0
+        prior: 0.0
+        spen: 0.0
+      object_local_contact_region: 0.0
+      object_local_contact_temporal:
+        velocity: 0.0
+        acceleration: 0.0
+      no_contact_articulation:
+        enabled: false
+        source: contact
+        anchor_weight: 0.0
+        velocity_weight: 0.0
+        hinge_deadzone_deg: 0.0
+        slider_deadzone_cm: 0.0
+        contact_dilation_frames: 0
+        mask_motion_threshold: 0.0
+        mask_motion_dilation_frames: 0
+      anchor:
+        enabled: false
+        object_rotation: 0.0
+        object_translation: 0.0
+        object_joint: 0.0
+        object_joint_phase:
+          enabled: false
+          pre_contact: 1.0
+          active_contact: 1.0
+          post_contact: 1.0
+        object_scale: 0.0
+        human_root: 0.0
+        human_body: 0.0
+        human_arm: 0.0
+        human_hand: 0.0
+        human_wrist: 0.0
+      human_temporal:
+        joint_velocity: 0.0
+        joint_acceleration: 0.0
+        rotation_velocity: 0.0
+        rotation_acceleration: 0.0
+      human_temporal_excess:
+        body_joint_jerk: 0.0
+        hand_joint_jerk: 0.0
+        rotation_jerk: 0.0
+        margin_ratio: 1.0
+      support_plane: 0.0
+      object_upright: 0.0
+      object_upright_margin_deg: 5.0
+      object_upright_target: support_plane
+      penetration: 0.0
+      hfacing: 0.5
+      mask:
+        value: 80.0
+        center: 0.01
+        type: silhouette_dice
+        supervision_max_frames: 0
+        loss_resolution: 0
+      part_mask:
+        type: 3dhoi
+        dir: masks/objects/active_part
+        link_selection: active_joints
+        link_names: []
+        min_area_px: 64.0
+        supervision_max_frames: 0
+    contact:
+      mode: mano_fingertip10
+      surface_side: palmar
+      vertices_per_label: 16
+      use_mask_fallback: false
+      object_surface_sample_count: 4096
+      object_surface_sample_seed: 42
+    contact_region_topk:
+      top_k: 200
+      max_points_per_cloud: 2000
+      huber_delta_m: 0.001
+      symmetric: true
+      max_contact_dist_cm: 0.0
+      screen_gate_px: 0.0
+      depth_only: false
+      label_aggregation: points
+      label_top_k: 1
+    human_keypoint2d:
+      num_joints: 55
+      loss_type: smooth_l1
+      smooth_l1_beta_px: 10.0
+      aggregation: mean
+      topk_fraction: 0.25
+      topk_min_count: 8
+      body_weight: 1.0
+      hand_weight: 0.5
+      min_depth_m: 0.0001
+    grasp:
+      object_surface: contact_region
+      contact_points_per_label: 4
+      prior_wrist_anchor_weight: 0.0
+      contact_assignment: opposed_mesh_contact_only
+      annealing:
+        switch_possibility: 0.5
+        starting_temperature: 18.0
+        annealing_period: 30
+        temperature_decay: 0.95
+    penetration:
+      mode: kaolin
+      batch_frames: 8
+      points_mode: near_object
+      max_points: 2048
+      near_object_margin: 0.1
+      barrier_margin_cm: 0.0
+      bbox_padding: 1.05
+    log_every: 10
+    vis:
+      save_stages: false
+      max_frames: 16
+      tensorboard: false
+      scale_grad: false
+      closed_form_lambda:
+        enabled: false
+        solve_iter: 0
+        break_after_apply: false
+        export_mesh: false
+        export_mesh_frame_idx: 0
+        export_mesh_space: incam
+  object_prompt: ''
+  object_mask:
+    prompt: ''
+    strategy: single_prompt
+    alternative_prompts: []
+    completion:
+      enabled: false
+      fill_convex_hull: true
+      close_kernel_px: 7
+      dilate_px: 0
+      choose_better: true

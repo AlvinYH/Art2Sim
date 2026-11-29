@@ -40,12 +40,21 @@ def parser() -> argparse.ArgumentParser:
 
     video = commands.add_parser("videogen", help="Generate video from any first frame and prompt")
     video.add_argument("--first-frame", required=True, type=Path)
-    video.add_argument("--prompt", required=True)
+    prompt = video.add_mutually_exclusive_group(required=True)
+    prompt.add_argument("--prompt")
+    prompt.add_argument("--prompt-file", type=Path)
     video.add_argument("--negative-prompt", default="")
     video.add_argument("--output", required=True, type=Path)
     video.add_argument("--runner", type=Path,
                        help="Optional custom runner. Defaults to MiniMax H3.")
     video.add_argument("--seed", default=42, type=int)
+    scene = commands.add_parser("sample-robocasa", help="Sample a kitchen, person placement, and camera")
+    scene.add_argument("--human", required=True, type=Path, help="Textured, Y-up static GLB person")
+    scene.add_argument("--work-dir", required=True, type=Path)
+    scene.add_argument("--seed", default=42, type=int)
+    scene.add_argument("--layout", type=int, choices=range(1, 61), metavar="ID", help="Layout ID (1–60); sampled when omitted")
+    scene.add_argument("--style", type=int, choices=range(1, 61), metavar="ID", help="Style ID (1–60); sampled when omitted")
+    scene.add_argument("--fixture", choices=("Microwave", "Fridge", "HingeCabinet", "Drawer"), default="Microwave")
     return cli
 
 
@@ -53,11 +62,17 @@ def main() -> None:
     cli = parser()
     args = cli.parse_args()
     try:
-        if args.command == "videogen":
+        if args.command == "sample-robocasa":
+            from pipeline.videogen.robocasa import sample_scene
+
+            print(sample_scene(args))
+        elif args.command == "videogen":
             from pipeline.videogen import generate_video
 
             print(generate_video(
-                first_frame=args.first_frame, prompt=args.prompt, negative_prompt=args.negative_prompt,
+                first_frame=args.first_frame,
+                prompt=args.prompt if args.prompt is not None else args.prompt_file.read_text(encoding="utf-8"),
+                negative_prompt=args.negative_prompt,
                 output=args.output, runner=args.runner, seed=args.seed,
             ))
         elif args.command == "view":

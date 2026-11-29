@@ -49,7 +49,9 @@ Open **http://127.0.0.1:8080** in a browser. Use `--contact-region` with the bun
 
 ## Generate a video
 
-Use the optional MiniMax H3 environment to generate a new clip from a first frame and a prompt. If you already have a case bundle, start with preprocessing. [Image-to-video example](docs/videogen.md)
+Use the optional H3 environment to sample a RoboCasa kitchen layout, place a textured person, and render a random camera view. Then generate a short interaction video with MiniMax H3 through the pinned LightX2V submodule. You can also use your own first frame and prompt. [Setup, asset downloads, and example](docs/videogen.md)
+
+Download kitchen assets with `python -m pipeline.videogen.assets --kitchen` (use `--human` for the example person) and prepare weights with `python -m pipeline.videogen.weights`. Shell installers remain in `scripts/`.
 
 ## Roadmap
 

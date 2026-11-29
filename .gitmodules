@@ -13,6 +13,6 @@
 [submodule "submodules/co-tracker"]
 	path = submodules/co-tracker
 	url = https://github.com/facebookresearch/co-tracker.git
-[submodule "submodules/Minimax-H3-Turbo"]
-	path = submodules/Minimax-H3-Turbo
-	url = https://github.com/ModelTC/Minimax-H3-Turbo.git
+[submodule "submodules/LightX2V"]
+	path = submodules/LightX2V
+	url = https://github.com/ModelTC/LightX2V.git

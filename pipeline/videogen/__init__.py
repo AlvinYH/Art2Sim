@@ -12,7 +12,7 @@ def generate_video(
 ) -> Path:
     frame = first_frame.resolve(strict=True)
     if runner is None:
-        h3 = Path(__file__).resolve().parents[1] / "scripts/minimax_h3_runner.py"
+        h3 = Path(__file__).with_name("h3.py")
         command = [sys.executable, str(h3)]
     else:
         command = [str(runner.resolve(strict=True))]

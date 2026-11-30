@@ -326,10 +326,10 @@ def _export_alignment_video(
         smpl_lo, smpl_hi = _valid_depth_range(smpl_depth_t, valid_smpl)
         aligned_lo, aligned_hi = _valid_depth_range(aligned_depth_t, valid_aligned)
 
-        rgb_panel = _write_text(rgb, [f"RGB", f"frame={t:05d}"])
-        smpl_panel = _write_text(smpl_vis, [f"SMPL Depth", f"range=[{smpl_lo:.2f}, {smpl_hi:.2f}] m"])
-        aligned_panel = _write_text(aligned_vis, [f"Aligned Depth", f"range=[{aligned_lo:.2f}, {aligned_hi:.2f}] m"])
-        diff_panel = _write_text(diff_vis, [f"Depth Diff", f"range=[-{diff_vmax:.2f}, {diff_vmax:.2f}] m"])
+        rgb_panel = _write_text(rgb, ["RGB", f"frame={t:05d}"])
+        smpl_panel = _write_text(smpl_vis, ["SMPL Depth", f"range=[{smpl_lo:.2f}, {smpl_hi:.2f}] m"])
+        aligned_panel = _write_text(aligned_vis, ["Aligned Depth", f"range=[{aligned_lo:.2f}, {aligned_hi:.2f}] m"])
+        diff_panel = _write_text(diff_vis, ["Depth Diff", f"range=[-{diff_vmax:.2f}, {diff_vmax:.2f}] m"])
 
         canvas = np.concatenate([rgb_panel, smpl_panel, aligned_panel, diff_panel], axis=1)
         writer.append_data(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB))

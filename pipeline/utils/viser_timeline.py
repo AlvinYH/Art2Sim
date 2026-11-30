@@ -436,21 +436,21 @@ class ViserTimelineViewer:
             visible=not embedded,
         )
         with self.server.gui.add_folder(
-            "时序播放",
+            "Playback",
             expand_by_default=True,
             visible=bool(playback_controls_visible and not embedded),
         ):
-            self._play = self.server.gui.add_checkbox("自动播放", initial_value=bool(autoplay))
-            self._loop = self.server.gui.add_checkbox("循环", initial_value=True)
+            self._play = self.server.gui.add_checkbox("Autoplay", initial_value=bool(autoplay))
+            self._loop = self.server.gui.add_checkbox("Loop", initial_value=True)
             self._frame = self.server.gui.add_slider(
-                "帧",
+                "Frame",
                 min=0,
                 max=scene.num_frames - 1,
                 step=1,
                 initial_value=0,
             )
             self._fps = self.server.gui.add_slider(
-                "播放 FPS",
+                "Playback FPS",
                 min=1.0,
                 max=60.0,
                 step=1.0,
@@ -460,7 +460,7 @@ class ViserTimelineViewer:
 
         self._group_controls: dict[str, Any] = {}
         self._display_folder = self.server.gui.add_folder(
-            "显示",
+            "Display",
             expand_by_default=True,
             visible=not embedded,
         )
@@ -475,7 +475,7 @@ class ViserTimelineViewer:
                 )
                 self._group_controls[group.key] = control
             self._show_ground = (
-                self.server.gui.add_checkbox("地面", initial_value=True)
+                self.server.gui.add_checkbox("Ground", initial_value=True)
                 if self._ground_handle is not None
                 else None
             )
@@ -489,7 +489,7 @@ class ViserTimelineViewer:
                 )
             self._show_camera = (
                 self.server.gui.add_checkbox(
-                    "输入相机",
+                    "Input camera",
                     initial_value=scene.camera.initial_visible,
                 )
                 if scene.camera is not None
@@ -497,9 +497,9 @@ class ViserTimelineViewer:
             )
             self._show_camera_rgb = (
                 self.server.gui.add_checkbox(
-                    "相机显示 RGB",
+                    "Show RGB in camera",
                     initial_value=False,
-                    hint="播放时会额外传输逐帧 JPEG，默认关闭以保持流畅。",
+                    hint="Streams per-frame JPEGs during playback; off by default for smoothness.",
                 )
                 if scene.camera is not None
                 else None
@@ -510,7 +510,7 @@ class ViserTimelineViewer:
                 self._show_camera_rgb.on_update(
                     lambda _event: self.set_frame(self._current_frame, force=True)
                 )
-            self._show_axes = self.server.gui.add_checkbox("坐标轴", initial_value=True)
+            self._show_axes = self.server.gui.add_checkbox("Axes", initial_value=True)
             self._show_axes.on_update(
                 lambda _event: setattr(
                     self._world_frame, "visible", self._show_axes.value
@@ -518,13 +518,13 @@ class ViserTimelineViewer:
             )
 
         with self.server.gui.add_folder(
-            "视角",
+            "View",
             expand_by_default=True,
             visible=not embedded,
         ):
-            self._free_camera_button = self.server.gui.add_button("自由视角复位")
+            self._free_camera_button = self.server.gui.add_button("Reset free view")
             self._input_camera_button = (
-                self.server.gui.add_button("切到输入相机")
+                self.server.gui.add_button("Switch to input camera")
             if scene.camera is not None
                 else None
             )
@@ -534,23 +534,23 @@ class ViserTimelineViewer:
                 disabled=scene.focus_points is None,
             )
             self._focus_mode_control = self.server.gui.add_dropdown(
-                "聚焦模式", options=("固定当前接触点", "动态跟踪接触点"), initial_value="固定当前接触点"
+                "Focus mode", options=("Fix current contact", "Track contact"), initial_value="Fix current contact"
             )
             self._highlight_hand.on_update(self._on_focus_toggle)
             self._focus_mode_control.on_update(self._on_focus_mode)
 
-        with self.server.gui.add_folder("截图与录制", expand_by_default=True, visible=not embedded):
+        with self.server.gui.add_folder("Capture & record", expand_by_default=True, visible=not embedded):
             self._capture_path = self.server.gui.add_text(
-                "保存路径", initial_value=str(Path.cwd() / "viser_captures")
+                "Save path", initial_value=str(Path.cwd() / "viser_captures")
             )
             self._record_fps = self.server.gui.add_slider(
-                "录制 FPS", min=1.0, max=60.0, step=1.0, initial_value=30.0
+                "Record FPS", min=1.0, max=60.0, step=1.0, initial_value=30.0
             )
-            self._screenshot_button = self.server.gui.add_button("截图")
-            self._camera_export_button = self.server.gui.add_button("导出当前相机 JSON")
-            self._record_start_button = self.server.gui.add_button("开始录制")
-            self._record_pause_button = self.server.gui.add_button("暂停录制", disabled=True)
-            self._record_stop_button = self.server.gui.add_button("停止录制", disabled=True)
+            self._screenshot_button = self.server.gui.add_button("Screenshot")
+            self._camera_export_button = self.server.gui.add_button("Export camera JSON")
+            self._record_start_button = self.server.gui.add_button("Start recording")
+            self._record_pause_button = self.server.gui.add_button("Pause recording", disabled=True)
+            self._record_stop_button = self.server.gui.add_button("Stop recording", disabled=True)
             self._capture_status = self.server.gui.add_markdown("")
 
         self._frame.on_update(lambda _event: self.set_frame(int(self._frame.value)))
@@ -611,7 +611,7 @@ class ViserTimelineViewer:
 
     def _sync_play_button(self) -> None:
         """Keep the playback checkbox usable as an explicit pause/resume control."""
-        self._play.label = "播放中（点击暂停）" if self._play.value else "已暂停（点击播放）"
+        self._play.label = "Playing (click to pause)" if self._play.value else "Paused (click to play)"
 
     def _capture_directory(self) -> Path:
         directory = Path(str(self._capture_path.value)).expanduser()
@@ -645,7 +645,7 @@ class ViserTimelineViewer:
     async def _on_screenshot(self, _event: Any) -> None:
         clients = tuple(self.server.get_clients().values())
         if not clients:
-            self._capture_status.content = "未连接客户端，无法截图。"
+            self._capture_status.content = "No client connected; cannot take a screenshot."
             return
         image = await self._client_render(
             clients[0], height=2160, width=3840, transport_format="png"
@@ -655,12 +655,12 @@ class ViserTimelineViewer:
         path = self._capture_directory() / f"frame_{self._current_frame:06d}_{datetime.now():%Y%m%d_%H%M%S_%f}.png"
         if not cv2.imwrite(str(path), cv2.cvtColor(image, cv2.COLOR_RGBA2BGRA if image.shape[2] == 4 else cv2.COLOR_RGB2BGR)):
             raise RuntimeError(f"Failed to save screenshot: {path}")
-        self._capture_status.content = f"已保存截图：`{path}`"
+        self._capture_status.content = f"Saved screenshot: `{path}`"
 
     def _on_camera_export(self, event: Any) -> None:
         client = event.client
         if client is None:
-            self._capture_status.content = "未连接客户端，无法导出相机参数。"
+            self._capture_status.content = "No client connected; cannot export the camera."
             return
         camera = client.camera
         camera_params = {
@@ -674,7 +674,7 @@ class ViserTimelineViewer:
         }
         path = self._capture_directory() / f"camera_{datetime.now():%Y%m%d_%H%M%S_%f}.json"
         path.write_text(json.dumps(camera_params, indent=2) + "\n", encoding="utf-8")
-        self._capture_status.content = f"已保存相机参数：`{path}`"
+        self._capture_status.content = f"Saved camera: `{path}`"
 
     async def _record_loop(self, client: Any) -> None:
         interval = 1.0 / self._recording_fps
@@ -699,7 +699,7 @@ class ViserTimelineViewer:
             return
         clients = tuple(self.server.get_clients().values())
         if not clients:
-            self._capture_status.content = "未连接客户端，无法录制。"
+            self._capture_status.content = "No client connected; cannot record."
             return
         self._recording = True
         self._recording_paused = False
@@ -709,12 +709,12 @@ class ViserTimelineViewer:
         self._record_start_button.disabled = True
         self._record_pause_button.disabled = False
         self._record_stop_button.disabled = False
-        self._capture_status.content = "录制中…"
+        self._capture_status.content = "Recording…"
 
     async def _on_record_pause(self, _event: Any) -> None:
         if self._recording:
             self._recording_paused = not self._recording_paused
-            self._record_pause_button.label = "继续录制" if self._recording_paused else "暂停录制"
+            self._record_pause_button.label = "Resume recording" if self._recording_paused else "Pause recording"
 
     async def _on_record_stop(self, _event: Any) -> None:
         if not self._recording:
@@ -729,7 +729,7 @@ class ViserTimelineViewer:
         self._record_pause_button.disabled = True
         self._record_stop_button.disabled = True
         if not frames:
-            self._capture_status.content = "录制已停止（没有帧）。"
+            self._capture_status.content = "Recording stopped (no frames)."
             return
         path = self._capture_directory() / f"reconstruction_{datetime.now():%Y%m%d_%H%M%S}.mp4"
         first = frames[0]
@@ -742,7 +742,7 @@ class ViserTimelineViewer:
                 writer.write(cv2.cvtColor(frame[..., :3], cv2.COLOR_RGB2BGR))
         finally:
             writer.release()
-        self._capture_status.content = f"录制已保存：`{path}`"
+        self._capture_status.content = f"Saved recording: `{path}`"
 
     @property
     def scene_center(self) -> np.ndarray:
@@ -1002,7 +1002,7 @@ class ViserTimelineViewer:
                 self._frame_info.content = self.scene.frame_info[frame_index]
             else:
                 self._frame_info.content = (
-                    f"**当前：** {frame_index + 1}/{self.scene.num_frames}"
+                    f"**Frame:** {frame_index + 1}/{self.scene.num_frames}"
                 )
             self._current_frame = frame_index
         self._update_focus_camera()
@@ -1075,11 +1075,11 @@ class ViserTimelineViewer:
         if target is None:
             return
         if (
-            self._focus_mode_control.value == "固定当前接触点"
+            self._focus_mode_control.value == "Fix current contact"
             and self._fixed_focus_target is not None
         ):
             target = self._fixed_focus_target
-        elif self._focus_mode_control.value == "固定当前接触点":
+        elif self._focus_mode_control.value == "Fix current contact":
             self._fixed_focus_target = target.copy()
         self._updating_focus_camera = True
         try:

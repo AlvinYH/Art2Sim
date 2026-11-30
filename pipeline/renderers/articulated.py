@@ -76,7 +76,7 @@ class ArticulatedRenderer(nn.Module):
         render_config: Optional[ArticulatedRenderConfig] = None,
     ) -> None:
         super().__init__()
-        # 允许调用方直接传 `"cpu"` / `"cuda:0"` 这样的字符串，避免外层还要手动包一层 torch.device。
+        # Accept strings such as "cpu" or "cuda:0" so callers need not wrap them in torch.device.
         self.device = (
             torch.device(device)
             if device is not None

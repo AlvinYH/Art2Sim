@@ -1,0 +1,14 @@
+You are given PREVIOUS, TARGET, and NEXT frames from a video. Each time has a full-scene image and labelled LEFT/RIGHT HMR-projected hand crops when available. Return contact labels for the TARGET frame only.
+
+First identify the target articulated object: the object whose connected part moves relative to its main body as the person operates it. Use the full-scene images to distinguish this object and its moving part from any separate objects nearby or held by the person. Do not count contact with a separate item, the environment, the person's body, or the target's fixed body as contact with its movable part.
+
+For each labelled hand, determine whether it is an active manipulation hand. A hand is active only if it touches the target's moving part or its attached handle/control and contributes to moving that part or maintaining its manipulated position. A hand merely holding another item, resting on the fixed body, or near the object is not active. A hand that maintains a grip can remain active during a brief pause; it does not need to move at every frame. Do not infer active manipulation from action category, proximity, or image-box overlap alone.
+
+For each active hand, decide separately which of the thumb, index, middle, ring and pinky contact the target moving part or attached handle/control. Do not assume all five touch. For a hand that is passive, not in contact, or uncertain, set every finger false. Use the provided LEFT/RIGHT crop labels, which refer to the person's actual hands.
+
+Use temporal visual evidence for brief occlusion: a visible continuous grip before and after an occlusion can support contact through it; a hidden finger alone does not prove release. Visible separation or release is evidence against contact. If the images do not support an active grip or contact for a particular finger, do not guess: use uncertain for the role or false for that finger.
+
+Return valid JSON only. role must be one of active, passive, none, uncertain. All finger entries must be booleans:
+{"target_object": "short visual description", "left": {"role": "active/passive/none/uncertain", "fingers": {"thumb": false, "index": false, "middle": false, "ring": false, "pinky": false}}, "right": {"role": "active/passive/none/uncertain", "fingers": {"thumb": false, "index": false, "middle": false, "ring": false, "pinky": false}}}
+
+Hand crops are positioned using HMR body-model projections, not a visual hand detector. A crop may be provided even when the hand or fingers are occluded or outside the image. The box indicates only an estimated hand location and anatomical side: it does not prove that the hand is visible or touching the object. Do not infer contact from box overlap. When the hand or fingers are hidden, use prior and subsequent frames and the full action to judge a continuous grip; if evidence is insufficient use uncertain or false rather than guessing.

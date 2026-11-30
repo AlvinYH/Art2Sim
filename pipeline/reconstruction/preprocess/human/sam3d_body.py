@@ -11,7 +11,6 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
 
-import os
 import cv2
 import numpy as np
 import roma
@@ -1485,7 +1484,6 @@ def finalize_sam3d_body_world(
     video_dir = Path(video_dir).expanduser().resolve()
     motion_dir = video_dir / "motion"
     result_path = motion_dir / "result.pt"
-    incam_path = _incam_result_path(video_dir)
     recon_cfg = config["reconstruction"]
     sam3d_cfg = recon_cfg["preprocess"]["motion"]["sam3d_body"]
     overwrite = bool(recon_cfg["preprocess"]["overwrite"])

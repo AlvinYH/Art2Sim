@@ -30,7 +30,7 @@ def _patch_sam3_bf16_to_fp16_for_pre_ampere() -> None:
     major, _ = torch.cuda.get_device_capability()
     if major >= 8:
         return
-    if getattr(torch, "_arthoi4d_sam3_bf16_to_fp16_patch", False):
+    if getattr(torch, "_art2sim_sam3_bf16_to_fp16_patch", False):
         return
 
     original_autocast = torch.autocast
@@ -49,9 +49,9 @@ def _patch_sam3_bf16_to_fp16_for_pre_ampere() -> None:
     torch.autocast = patched_autocast
     torch.amp.autocast = patched_autocast
 
-    torch._arthoi4d_original_autocast = original_autocast
-    torch._arthoi4d_original_amp_autocast = original_amp_autocast
-    torch._arthoi4d_sam3_bf16_to_fp16_patch = True
+    torch._art2sim_original_autocast = original_autocast
+    torch._art2sim_original_amp_autocast = original_amp_autocast
+    torch._art2sim_sam3_bf16_to_fp16_patch = True
     device_name = torch.cuda.get_device_name(torch.cuda.current_device())
     print(
         f"[SAM3] pre-Ampere CUDA detected ({device_name}, sm_{major}x); "
@@ -62,13 +62,13 @@ def _patch_sam3_bf16_to_fp16_for_pre_ampere() -> None:
 
 def _restore_sam3_bf16_patch() -> None:
     """Restore global torch autocast symbols after SAM3 predictor shutdown."""
-    if not getattr(torch, "_arthoi4d_sam3_bf16_to_fp16_patch", False):
+    if not getattr(torch, "_art2sim_sam3_bf16_to_fp16_patch", False):
         return
-    if hasattr(torch, "_arthoi4d_original_autocast"):
-        torch.autocast = torch._arthoi4d_original_autocast
-    if hasattr(torch.amp, "autocast") and hasattr(torch, "_arthoi4d_original_amp_autocast"):
-        torch.amp.autocast = torch._arthoi4d_original_amp_autocast
-    torch._arthoi4d_sam3_bf16_to_fp16_patch = False
+    if hasattr(torch, "_art2sim_original_autocast"):
+        torch.autocast = torch._art2sim_original_autocast
+    if hasattr(torch.amp, "autocast") and hasattr(torch, "_art2sim_original_amp_autocast"):
+        torch.amp.autocast = torch._art2sim_original_amp_autocast
+    torch._art2sim_sam3_bf16_to_fp16_patch = False
 
 
 def _patch_sam3_cached_bf16_to_fp16_for_pre_ampere() -> None:
@@ -78,7 +78,7 @@ def _patch_sam3_cached_bf16_to_fp16_for_pre_ampere() -> None:
     major, _ = torch.cuda.get_device_capability()
     if major >= 8:
         return
-    if getattr(torch, "_arthoi4d_sam3_cached_bf16_to_fp16_patch", False):
+    if getattr(torch, "_art2sim_sam3_cached_bf16_to_fp16_patch", False):
         return
 
     def _fp16_if_bf16(value):
@@ -159,7 +159,7 @@ def _patch_sam3_cached_bf16_to_fp16_for_pre_ampere() -> None:
 
         Sam3MultiplexDetector._gather_tensor = patched_multiplex_gather
 
-    torch._arthoi4d_sam3_cached_bf16_to_fp16_patch = True
+    torch._art2sim_sam3_cached_bf16_to_fp16_patch = True
     print(
         "[SAM3] runtime patch maps cached SAM3 bf16 features to float16 on pre-Ampere CUDA.",
         flush=True,

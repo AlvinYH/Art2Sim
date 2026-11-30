@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-github="${ART2SIM_GITHUB_BASE:-https://github.com}"
-git -c "url.${github}/.insteadOf=https://github.com/" submodule update --init --depth 1 -- submodules/LightX2V
+github=https://github.com
+git submodule update --init --depth 1 -- submodules/LightX2V
 environment="${ART2SIM_H3_ENV:-.venv-h3}"
 if [[ ! -x "$environment/bin/python" ]]; then
     "${ART2SIM_H3_PYTHON:-python3.12}" -m venv "$environment"

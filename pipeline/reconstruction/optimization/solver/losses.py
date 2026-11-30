@@ -20,7 +20,7 @@ from pipeline.reconstruction.optimization.solver.grasp_energy import (
     has_enabled_grasp_weights,
     knn_points,
 )
-from pipeline.reconstruction.optimization.solver.state import HumanState, ObjectState
+from pipeline.reconstruction.optimization.solver.state import ObjectState
 from pipeline.utils.camera_utils import project_points_cam_to_image
 from pipeline.utils.geom_utils import kaolin_signed_distance_to_mesh
 from pipeline.utils.human_utils import smplx_hand_joint_id

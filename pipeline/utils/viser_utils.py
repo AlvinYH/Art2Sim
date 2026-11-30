@@ -257,6 +257,7 @@ def build_viewer_link_meshes(
             base_color = base_color * 255.0
         color = tuple(int(value) for value in np.rint(np.clip(base_color, 0.0, 255.0)))
         texture_image = primitive.material.texture_image
+        viewer_uvs = None
         if texture_image is not None:
             texture_array = np.asarray(texture_image)
             if np.issubdtype(texture_array.dtype, np.floating):
@@ -267,6 +268,10 @@ def build_viewer_link_meshes(
                 np.clip(texture_array, 0, 255),
                 dtype=np.uint8,
             )
+            # Visual assets use top-left UVs. Trimesh expects bottom-left UVs
+            # and flips V back when the Viser mesh is exported as glTF.
+            viewer_uvs = np.array(primitive.uvs, dtype=np.float32, order="C", copy=True)
+            viewer_uvs[:, 1] = 1.0 - viewer_uvs[:, 1]
         visual_meshes_by_link[link_name].append(
             ViewerLinkMesh(
                 link_name=link_name,
@@ -277,11 +282,7 @@ def build_viewer_link_meshes(
                 vertices=np.ascontiguousarray(vertices, dtype=np.float32),
                 faces=np.ascontiguousarray(faces, dtype=np.int64),
                 color=color,
-                uvs=(
-                    np.ascontiguousarray(primitive.uvs, dtype=np.float32)
-                    if texture_image is not None
-                    else None
-                ),
+                uvs=viewer_uvs,
                 texture_image=texture_image,
             )
         )
@@ -626,7 +627,7 @@ def _build_frame_info(state: HoiResultViewerState) -> tuple[str, ...]:
     for frame_index in range(state.num_frames):
         values = state.object_joint_values[frame_index]
         if values.size == 0:
-            joint_text = "无可动关节"
+            joint_text = "No movable joint"
         else:
             joint_text = " · ".join(
                 f"`{label}`={float(value):.3f}"
@@ -635,13 +636,13 @@ def _build_frame_info(state: HoiResultViewerState) -> tuple[str, ...]:
         left_target, right_target = state.target_hand_labels[frame_index]
         target_names = [
             name
-            for name, active in (("左手", left_target), ("右手", right_target))
+            for name, active in (("Left hand", left_target), ("Right hand", right_target))
             if active
         ]
-        target_text = "、".join(target_names) if target_names else "无"
+        target_text = ", ".join(target_names) if target_names else "None"
         entries.append(
-            f"**当前：** {frame_index + 1}/{state.num_frames} · "
-            f"**目标手：** {target_text}  \n{joint_text}"
+            f"**Frame:** {frame_index + 1}/{state.num_frames} · "
+            f"**Target hand:** {target_text}  \n{joint_text}"
         )
     return tuple(entries)
 
@@ -722,8 +723,8 @@ def build_hoi_result_timeline(state: HoiResultViewerState) -> TimelineScene:
         mesh_tracks=tuple(mesh_tracks),
         transform_tracks=tuple(transform_tracks),
         groups=(
-            TimelineGroup("human", "人体"),
-            TimelineGroup("object", "物体"),
+            TimelineGroup("human", "Human"),
+            TimelineGroup("object", "Object"),
         ),
         frame_info=_build_frame_info(state),
         ground_z=state.ground_z,
@@ -779,11 +780,11 @@ class HoiResultViserViewer(ViserTimelineViewer):
         self._show_object = self._group_controls["object"]
         with self._display_folder:
             self._show_contact_hand_highlight = self.server.gui.add_checkbox(
-                "接触手高亮",
+                "Highlight contact hand",
                 initial_value=False,
             )
             self._show_contact_region_highlight = self.server.gui.add_checkbox(
-                "接触区域高亮",
+                "Highlight contact region",
                 initial_value=False,
             )
         self._show_contact_hand_highlight.on_update(

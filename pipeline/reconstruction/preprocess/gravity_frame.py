@@ -21,7 +21,7 @@ from pipeline.reconstruction.preprocess.ground_plane import (
 
 
 _ALLOWED_SOURCES = frozenset(
-    {"ground_plane", "table_plane", "camera_upright", "fp_init_bottom"}
+    {"ground_plane", "table_plane", "camera_upright"}
 )
 _PRODUCER = "pipeline.reconstruction.preprocess.gravity_frame"
 _GROUND_PROMPT = "floor"
@@ -36,17 +36,6 @@ def _camera_upright_normal() -> np.ndarray:
     # This is the former camera-upright convention: world +Z is camera -Y,
     # while world +X remains camera +X.
     return np.asarray([0.0, -1.0, 0.0], dtype=np.float32)
-
-
-def _fp_init_bottom_normal(video_dir: Path) -> tuple[np.ndarray, dict[str, Any]]:
-    from pipeline.reconstruction.preprocess.object_init.io import load_object_init_result
-
-    result = load_object_init_result(video_dir)
-    normal = np.asarray(result["support"]["normal_cam"], dtype=np.float32).reshape(3)
-    return normal, {
-        "object_init_result": str(video_dir / "object_init" / "result.json"),
-        "bottom_normal_cam": normal.astype(float).tolist(),
-    }
 
 
 def _ensure_ground_mask(video_dir: Path) -> None:
@@ -118,9 +107,6 @@ def _source_normal_and_provenance(
         )
     if source == "camera_upright":
         return _camera_upright_normal(), None, None
-    if source == "fp_init_bottom":
-        normal, _ = _fp_init_bottom_normal(video_dir)
-        return normal, None, None
     raise RuntimeError(f"Unsupported world.gravity_frame_source: {source!r}")
 
 

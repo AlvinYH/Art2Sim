@@ -12,7 +12,7 @@ from pipeline.reconstruction.optimization.results import (
     load_human_refine_state,
     load_optimization_resume,
 )
-from pipeline.reconstruction.optimization.solver.losses import LossTerms, robust_vector_norm_mean
+from pipeline.reconstruction.optimization.solver.losses import LossTerms
 from pipeline.reconstruction.optimization.solver.state import HumanState, ObjectState
 
 

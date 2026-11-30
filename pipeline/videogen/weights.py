@@ -1,6 +1,6 @@
 """Convert the pinned official FL2VA DiT and video VAE for LightX2V.
 
-Adapted from the ArtHOI4D/GRAIL H3 conversion utilities. Source weights are
+Based on the public MiniMax H3 / LightX2V conversion recipe. Source weights are
 preserved. Per-head QKV ordering, SwiGLU order and VAE latent statistics must
 be retained together; renaming checkpoint keys alone is insufficient.
 """

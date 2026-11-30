@@ -1,26 +1,32 @@
 # Reconstruction
 
+Art2Sim turns one video and its matched articulated asset into SMPL-X motion, an object root trajectory, and joint trajectories. This page covers model files, the case format, annotation tools, and outputs. For installation and a first run, see the [README](../README.md).
+
 ## Model files
 
-The reconstruction installer can download the model files and the hand prior.
+| Model | Location | Source |
+| --- | --- | --- |
+| SAM 3 | `ckpts/sam3/sam3.pt` | [Hugging Face](https://huggingface.co/facebook/sam3) |
+| SAM 3D Body | `ckpts/sam3d_body/` (`model.ckpt`, `model_config.yaml`, `assets/mhr_model.pt`) | [Hugging Face](https://huggingface.co/facebook/sam-3d-body-dinov3) |
+| SMPL-X (neutral) | `ckpts/body_model/smplx/SMPLX_NEUTRAL.npz` | [SMPL-X](https://smpl-x.is.tue.mpg.de/) |
+| Depth Anything 3, CoTracker, MHR | `ckpts/` | fetched by the installer |
+| HOI-FHLI hand prior | `data/hoifhli_release/` | [hoifhli_release](https://github.com/zhenkirito123/hoifhli_release/tree/2f16006d249acff0e79ec3429a993c086ccc54d4) |
+
+SAM 3 and SAM 3D Body require access approval on Hugging Face. After approval, run `hf auth login` and then:
 
 ```bash
 bash scripts/install_recon.sh --download-models
 ```
 
-- Save SAM 3 as `ckpts/sam3/sam3.pt`. [Download SAM 3](https://huggingface.co/facebook/sam3)
-- Put `model.ckpt`, `model_config.yaml`, and `assets/mhr_model.pt` under `ckpts/sam3d_body/`. [Download SAM 3D Body](https://huggingface.co/facebook/sam-3d-body-dinov3)
-- Put the neutral [SMPL-X](https://smpl-x.is.tue.mpg.de/) NPZ in `ckpts/body_model/smplx/`. To use a different location, pass `--smplx-model` to `preprocess` and `view`.
-- The model download step obtains the [HOI-FHLI hand prior and MANO-to-SMPL-X correspondence files](https://github.com/zhenkirito123/hoifhli_release/tree/2f16006d249acff0e79ec3429a993c086ccc54d4) in `data/hoifhli_release/`.
-- D3D-HOI and its matched CAD assets originate from [D3D-HOI](https://github.com/facebookresearch/d3d-hoi) and [PartNet-Mobility](https://huggingface.co/datasets/sapien-sim/PartNetMobility). Kitchen fixture assets originate from [RoboCasa](https://github.com/robocasa/robocasa).
+SMPL-X is downloaded manually. To store it elsewhere, pass `--smplx-model` to `preprocess` and `view`.
 
-The reconstruction submodules provide [SAM 3](https://github.com/facebookresearch/sam3), [SAM 3D Body](https://github.com/facebookresearch/sam-3d-body), [MHR](https://github.com/facebookresearch/MHR), [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3), and [CoTracker](https://github.com/facebookresearch/co-tracker). The installer fixes PyTorch and the CUDA extension source revisions. Code, weights, and data distributed by those projects retain their own terms.
+**Upstream projects.** The submodules provide [SAM 3](https://github.com/facebookresearch/sam3), [SAM 3D Body](https://github.com/facebookresearch/sam-3d-body), [MHR](https://github.com/facebookresearch/MHR), [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3), and [CoTracker](https://github.com/facebookresearch/co-tracker). Depth Anything 3 gives depth and camera estimates, nvdiffrast rasterizes meshes, and Viser displays the result. Each project keeps its own license.
 
-Art2Sim reconstructs the motion of articulated CAD meshes. Depth Anything 3 provides depth and camera estimates. Reconstruction uses nvdiffrast for mesh rasterization, and Viser displays the resulting meshes and motion. If Depth Anything 3 prints a `gsplat` warning at startup, depth inference can proceed with the installed environment.
+**Data.** D3D-HOI clips and CAD assets come from [D3D-HOI](https://github.com/facebookresearch/d3d-hoi) and [PartNet-Mobility](https://huggingface.co/datasets/sapien-sim/PartNetMobility). Kitchen fixtures come from [RoboCasa](https://github.com/robocasa/robocasa).
 
 ## Case layout
 
-Extract `art2sim-demo-cases.tar.gz` into `data/` to create `data/d3dhoi_demo/` and `data/robocasa_demo/`. Each directory contains:
+A case is a directory with a `case.json` manifest. Paths in the manifest are relative to it.
 
 ```text
 data/d3dhoi_demo/
@@ -28,22 +34,25 @@ data/d3dhoi_demo/
   video.mp4
   asset/visual_asset.npz
   annotations/
+    masks/full/            object masks, one 00000.png-style image per frame
+    masks/active_part/     moving-part masks
+    contact_labels.npz
+    active_joints.json
+    contact_vertices.npz
 ```
 
-Keep its relative paths intact and pass its `case.json` to `run` or `preprocess`. Both example bundles use `"asset": "asset/visual_asset.npz"`. This file stores the visual meshes, link hierarchy, and joint definitions. Set `asset` to the file's location relative to `case.json` if you rename or move it. Use the supplied geometry with its matching contact annotation because the annotation indexes the asset's vertices.
+`asset/visual_asset.npz` stores the visual meshes, link hierarchy, and joint definitions. `contact_vertices.npz` indexes this asset's vertices, so always use the two together.
 
-| Case | Case-specific inputs |
+| Case | Inputs specific to the dataset |
 | --- | --- |
-| D3D-HOI | Support metadata and initial joint values when supplied |
-| RoboCasa | Camera calibration at video resolution, ground level, fixture root pose, and initial joint states |
+| D3D-HOI | support metadata, initial joint values |
+| RoboCasa | camera calibration at video resolution, ground level, fixture root pose, initial joint states |
 
-Both cases provide object and moving-part mask sequences, contact labels, active-joint metadata, and the object contact region. Depth, SMPL-X motion, point tracks, and reconstructed trajectories are generated locally in the run directory. The object mask directories contain one `00000.png`-style image per decoded frame. Files and directories referenced by a manifest are resolved relative to that manifest. [D3D-HOI example manifest](../examples/d3dhoi.json) and [RoboCasa example manifest](../examples/robocasa.json).
+Example manifests: [D3D-HOI](../examples/d3dhoi.json), [RoboCasa](../examples/robocasa.json).
 
-## Preprocessing
+## Run in stages
 
-D3D-HOI estimates a gravity-aligned camera and initializes the object pose and scale from the video and matched asset. RoboCasa loads the supplied camera and fixture state. Both write the same observation layout for reconstruction.
-
-Use the separate commands to inspect the preprocessed inputs or to rerun the solver. The same sequence works for both cases.
+`run` is `preprocess` followed by `recon`. The stages can also be run separately:
 
 ```bash
 case=robocasa_demo
@@ -51,10 +60,70 @@ python -m cli.art2sim preprocess --case "data/$case/case.json" --work-dir "runs/
 python -m cli.art2sim recon --work-dir "runs/$case"
 ```
 
+`recon` reuses the preprocessed inputs, so you can rerun the solver on the same work directory. Use a new work directory for each case.
+
+**Preprocessing.** D3D-HOI estimates a gravity-aligned camera, then initializes the object pose and scale from the video and asset. RoboCasa loads the supplied camera and fixture state. Both write the same observation layout.
+
+**Gravity frame (D3D-HOI).** Set `world.gravity_frame_source` to one of:
+
+- `ground_plane` (default): fits the floor from `annotations.ground_mask_dir`, which must include `00000.png`.
+- `table_plane`: fits a visible support surface. `world.table_plane_prompt` names the surface to segment.
+- `camera_upright`: takes gravity as the camera's up axis (world +Z is camera −Y).
+
+The gravity transform is a pure rotation. The floor height is estimated separately from the human.
+
+## Annotate a new clip
+
+### Moving-part masks
+
+`annotations.active_part_mask_dir` takes a mask sequence for the moving part. The demo bundles include one. For a new clip, use the browser annotator, which propagates your selection with SAM 2.1.
+
+```bash
+uv pip install 'gradio==5.49.1'
+SAM2_BUILD_CUDA=0 uv pip install --no-deps --no-build-isolation \
+  'git+https://github.com/facebookresearch/sam2.git@2b90b9f5ceec907a1c18123530e92e794ad901a4'
+mkdir -p ckpts/sam2
+curl -fL https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt \
+  -o ckpts/sam2/sam2.1_hiera_large.pt
+python scripts/annotate_active_part.py --video data/my_case/video.mp4 \
+  --output-dir data/my_case/annotations/masks/active_part
+```
+
+Open `http://127.0.0.1:23345`, pick a frame where the part is clearly visible, and add positive or negative points or drag a box. Select **Propagate**, check the sequence, then select **Save active_part masks**. The output directory must not exist yet.
+
+The full-object masks, active-joint metadata, and contact-region vertices come from separate files.
+
+### Finger contact
+
+Provide `annotations.contact_labels` as an NPZ with a boolean array `labels` of shape `(T, 10)`. Columns are left thumb to pinky, then right thumb to pinky.
+
+To generate the labels during `preprocess` or `run`, pass an OpenAI-compatible endpoint. The model receives sampled video frames and projected hand crops.
+
+```bash
+uv pip install openai
+python -m cli.art2sim preprocess --case data/my_case/case.json --work-dir runs/my_case \
+  --vlm-base-url "$VLM_BASE_URL" --vlm-model "$VLM_MODEL"
+```
+
+The CLI prompts for the API key. To skip the prompt, set `ART2SIM_VLM_API_KEY`. The key is never written to the manifest, configs, or outputs. Labels are saved to `RUN/preprocess/contact/contact_labels.npz`.
+
 ## Outputs
 
-- `RUN/preprocess/` holds the frame sequence, masks, camera, motion, object initialization, tracks, and contact inputs consumed by the solver.
-- `RUN/output/result_object_pose_recon.pt` holds the intermediate object trajectory.
-- `RUN/output/result.pt` holds the final reconstruction. The `world` block uses metric Z-up coordinates. `object.pose` maps object coordinates to world coordinates. `object.joint_values` has a column per `object.joint_names` entry, in radians for revolute joints and meters for prismatic joints. `human` stores SMPL-X pose, shape, and root motion. `meta.fps` is the playback rate.
+```text
+RUN/
+  preprocess/                    frames, masks, camera, motion, object init, tracks, contact inputs
+  output/
+    result_object_pose_recon.pt  intermediate object trajectory
+    result.pt                    final reconstruction
+```
 
-Use a fresh working directory for each case. Reuse the same work directory with `recon` to rerun the solver. Load results and body-model files only from sources you trust.
+`result.pt` contains:
+
+| Key | Content |
+| --- | --- |
+| `world` | metric, Z-up coordinates |
+| `object.pose` | object-to-world transform |
+| `object.joint_names` | joint names |
+| `object.joint_values` | one column per joint name; radians (revolute) or meters (prismatic) |
+| `human` | SMPL-X pose, shape, and root motion |
+| `meta.fps` | playback rate |

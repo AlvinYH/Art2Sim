@@ -436,10 +436,9 @@ def load_sequence_batch(
             raise RuntimeError("world.support.geometry_type='' requires world.support.plane_source=''")
         use_support_plane = False
     elif support_geometry == "plane":
-        if support_plane_source not in {"floor", "fp_init_bottom"}:
+        if support_plane_source != "floor":
             raise RuntimeError(
-                "world.support.geometry_type='plane' requires plane_source "
-                f"'floor' or 'fp_init_bottom', got {support_plane_source!r}"
+                f"world.support.geometry_type='plane' requires plane_source 'floor', got {support_plane_source!r}"
             )
         use_support_plane = True
     else:
@@ -529,15 +528,6 @@ def load_sequence_batch(
                     f"{support_plane_normal.tolist()}"
                 )
             ground_offset = float(support_plane_offset / support_plane_normal[2])
-        elif support_cfg["plane_source"] == "fp_init_bottom":
-            from pipeline.reconstruction.preprocess.object_init.io import load_fp_support_plane_world
-
-            support_plane_normal, fp_support_plane_offset = load_fp_support_plane_world(video_dir)
-            support_plane_offset = (
-                fp_support_plane_offset
-                if support_cfg["plane_offset"] is None
-                else float(support_cfg["plane_offset"])
-            )
         else:
             raise RuntimeError(f"Unsupported world.support.plane_source: {support_cfg['plane_source']!r}")
 

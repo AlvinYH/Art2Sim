@@ -18,7 +18,8 @@ from pipeline.reconstruction.optimization.solver.state import make_object_state
 from pipeline.reconstruction.preprocess.object_init.io import load_object_init_result
 from pipeline.renderers.articulated import ArticulatedRenderer
 from pipeline.utils.articulation_utils import build_joint_infos
-from pipeline.utils.geom_utils import camera_pose_to_world_pose, rotation_matrix_to_axis_angle
+from pipeline.utils.geom_utils import camera_pose_to_world_pose
+from pipeline.utils.rotation import rotation_matrix_to_axis_angle
 
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[4]

@@ -225,7 +225,7 @@ def articulated_render_outputs_to_numpy(
     return rgb_array, mask_array, depth_array
 
 
-def _foundation_pose_texture_visual(primitives):
+def _texture_visual(primitives):
     """Return one TextureVisuals for any articulated asset that has textures."""
 
     materials = [primitive.material for primitive in primitives]
@@ -284,14 +284,14 @@ def build_articulated_mesh_from_state(
         set_renderer_joint_values_physical(renderer, hinge_vals, slider_vals)
         vertices, faces = renderer.get_deformed_geometry(apply_global_scale=False)
         if vertices is None or faces is None:
-            raise RuntimeError("Failed to compose articulated mesh for FoundationPose init")
+            raise RuntimeError("Failed to compose the articulated mesh")
         mesh = trimesh.Trimesh(
             vertices=np.asarray(vertices, dtype=np.float64) * float(scale),
             faces=np.asarray(faces, dtype=np.int64),
             process=False,
             maintain_order=True,
         )
-        texture_visual = _foundation_pose_texture_visual(renderer.asset.primitives)
+        texture_visual = _texture_visual(renderer.asset.primitives)
         if texture_visual is not None:
             mesh.visual = texture_visual
         return mesh

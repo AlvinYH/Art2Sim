@@ -29,7 +29,6 @@ from pipeline.reconstruction.preprocess.object_init.object_pose_refine import (
     refine_grounded_translation_scale,
     refine_object_pose_candidates,
 )
-from pipeline.utils.camera_utils import make_image_camera
 from pipeline.utils.articulation_utils import split_joint_values
 from pipeline.utils.human_utils import load_human_batch_world_zup
 from pipeline.utils.io import load_mask

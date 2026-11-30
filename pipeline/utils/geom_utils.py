@@ -21,12 +21,6 @@ import numpy as np
 import torch
 from scipy.spatial.transform import Rotation as sRot
 
-from pipeline.utils.rotation import (
-    axis_angle_to_rotation_matrix,
-    rotation_matrix_to_axis_angle,
-    rotation_matrix_to_rpy,
-    rpy_to_matrix_np,
-)
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_SMPLX_MODEL_PATH = (_PROJECT_ROOT / "ckpts" / "body_model" / "smplx" / "SMPLX_NEUTRAL.npz").resolve()

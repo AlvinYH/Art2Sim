@@ -15,19 +15,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-import cv2
 import numpy as np
-import roma
 import smplx
 import torch
 from einops import einsum
-from scipy.spatial.transform import Rotation as R
 from smplx import body_models as smplx_body_models
 
-from pipeline.utils.geom_utils import project_points_np
 from pipeline.utils.smplx_utils import build_smplx_model
-from pipeline.utils.geom_utils import ayfz_to_zup_rotation, invert_pose_matrix
-from pipeline.utils.io import load_mask
+from pipeline.utils.geom_utils import invert_pose_matrix
 
 _LEFT_HAND_INTERACTION_JOINT_IDS: tuple[int, ...] = (
     20, 34, 35, 36, 22, 23, 24, 25, 26, 27, 31, 32, 33, 28, 29, 30, 63, 64, 65, 66, 67,

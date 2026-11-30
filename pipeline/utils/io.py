@@ -108,7 +108,6 @@ def async_imwrite(path: Path | str, image: np.ndarray, backend: str = "imageio")
 
 
 def flush_async_image_saves() -> None:
-    global _DEFAULT_IMAGE_SAVER
     with _DEFAULT_LOCK:
         saver = _DEFAULT_IMAGE_SAVER
     if saver is not None:

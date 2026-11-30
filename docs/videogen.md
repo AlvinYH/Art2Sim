@@ -1,55 +1,41 @@
-# RoboCasa image-to-video
+# Video generation
 
-Sample a kitchen layout and style, place one person without kitchen collisions, sample a camera that contains the person and target fixture, and render a first frame. MiniMax H3 then generates 124 frames at 24 fps, 832×544, using an eight-step Turbo LoRA. Art2Sim saves a silent MP4.
+Generate a RoboCasa interaction video in two steps:
 
-The backend is the unmodified [LightX2V](https://github.com/ModelTC/LightX2V/tree/880b7b156a4eb3ae8af8979a8d44b5e5945e17d2) submodule at `880b7b1`. The scene code is adapted from ArtHOI4D's RoboCasa export, human placement, and camera/rendering logic. Historical batch scheduling, manual review pages, reconstruction annotations, and physics are outside this example.
+1. `sample-robocasa` samples a kitchen layout and style, places a person, samples a camera that sees both the person and the target fixture, and renders a first frame.
+2. `videogen` animates that frame with [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) and an eight-step Turbo LoRA. The output is a silent MP4 with 124 frames at 24 fps and 832×544 resolution.
 
-## Environment
+The backend is the [LightX2V](https://github.com/ModelTC/LightX2V/tree/880b7b156a4eb3ae8af8979a8d44b5e5945e17d2) submodule, pinned at `880b7b1`. The generated video is a prior only. Reconstruction cases additionally need the masks and contact annotations described in [Reconstruction](reconstruction.md#annotate-a-new-clip).
 
-Use Linux, Python 3.12, FFmpeg/ffprobe, an NVIDIA driver that supports CUDA 12.8, and an 80 GB GPU with CPU offload. The raw base checkpoint occupies about 144 GB; keep roughly 300 GB free if retaining both raw and converted weights. CPU offload also requires enough host RAM to hold the model.
+## Requirements
 
-From the repository root:
+- Linux, Python 3.12, FFmpeg
+- NVIDIA driver supporting CUDA 12.8
+- One 80 GB GPU with CPU offload, and enough host RAM to hold the model
+- About 300 GB of disk (the raw checkpoint is about 144 GB)
+
+## Install
 
 ```bash
 bash scripts/install_h3.sh
 source .venv-h3/bin/activate
 ```
 
-The script installs PyTorch 2.11.0, the pinned LightX2V source, and the dependencies needed for rendering. RoboCasa and robosuite are pinned to compatible commits; their unrelated training extras are not installed. Keep this environment separate from the reconstruction environment, which uses NumPy 1.26 and PyTorch 2.8.
+This creates `.venv-h3` with PyTorch 2.11, LightX2V, and the rendering dependencies (MuJoCo, RoboCasa, robosuite). It is separate from the reconstruction environment (`.venv-recon`). Set `ART2SIM_H3_ENV` to use another environment path and `ART2SIM_H3_PYTHON` to choose the Python executable.
 
-Use a dedicated environment without `sglang`. Its optional operator registrations conflicted with this LightX2V revision in the existing validation environment; native PyTorch attention does not need it.
+## Download assets
 
-If GitHub downloads fail on your network, supply a working archive/Git mirror without changing the recorded upstream URLs or revisions:
-
-```bash
-ART2SIM_GITHUB_BASE=https://gh-proxy.com/https://github.com bash scripts/install_h3.sh
-```
-
-A mirror's availability is independent of Art2Sim. `ART2SIM_H3_ENV` selects an existing environment, and `ART2SIM_H3_PYTHON` selects the Python executable used to create a new one.
-
-## Kitchen and person assets
-
-Download the official [RoboCasa](https://github.com/robocasa/robocasa) textures, fixtures, and Lightwheel props embedded in the kitchen layouts. The empty `Kitchen` environment does not need the separate Objaverse or AI-generated loose-object datasets.
+**Kitchen.** Downloads the RoboCasa textures, fixtures, and props used by the kitchen layouts.
 
 ```bash
 python -m pipeline.videogen.assets --kitchen
 ```
 
-Use a textured, static, Y-up GLB person. The example [Amara](https://www.innerscene.com/tools/library/3d-parts/amara-3d-person-standing-office-2a16c294) asset is released as CC0 by Innerscene, adapted from MakeHuman assets:
-
-```bash
-python -m pipeline.videogen.assets --human
-```
-
-The publisher restricts downloads from some regions; this endpoint returned HTTP 403 in our validation environment. If that applies, use a lawfully obtained local copy of the GLB or another licensed static person and pass its path with `--human`. The downloader reports HTTP errors and does not substitute a different asset. The example expects `data/videogen/humans/amara.glb`.
+**Person.** Download [Amara](https://www.innerscene.com/tools/library/3d-parts/amara-3d-person-standing-office-2a16c294) (CC0, Innerscene) and save it as `data/videogen/humans/amara.glb`. Any textured, static, Y-up GLB works.
 
 ## Prepare MiniMax H3
 
-Download the official FL2VA partition and the Turbo LoRA:
-
 ```bash
-# Use a Hugging Face mirror when the official endpoint is unavailable.
-export HF_ENDPOINT=https://hf-mirror.com
 hf download MiniMaxAI/MiniMax-H3 --revision 12253298adb81e36757eabebb81d2ba1c0cc70cc \
   --include 'FL2VA/*' --local-dir ckpts/minimax-h3/base
 hf download lightx2v/Minimax-h3-Turbo --revision ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e \
@@ -58,13 +44,14 @@ python -m pipeline.videogen.weights
 CUDA_VISIBLE_DEVICES=0 python -m pipeline.videogen.h3 --prepare-cache
 ```
 
-The preparation script preserves the source weights and writes `transformer_lightx2v/` and `vae/` below `ckpts/minimax-h3/base/FL2VA/`. It converts the released per-head fused QKV and SwiGLU ordering, and retains the VAE latent normalization. These conversions are required for this pinned backend. Use `--part dit` or `--part vae` to prepare one component; existing output directories are not overwritten.
+| Step | What it does |
+| --- | --- |
+| `weights` | Converts the DiT and VAE for LightX2V and writes `transformer_lightx2v/` and `vae/` under `ckpts/minimax-h3/base/FL2VA/`. The source weights are kept. `--part dit` or `--part vae` converts one component. |
+| `--prepare-cache` | Builds the AdaLN cache at `ckpts/minimax-h3/adaln_cache`, which CPU offload requires. Rebuild it after changing the checkpoint, inference steps, flow shifts, GPU architecture, or PyTorch version. |
 
-To use another prepared model directory, set `ART2SIM_H3_MODEL_DIR` to its FL2VA directory. The eight-step configuration uses native PyTorch attention and does not require SageAttention or quantized checkpoints. CPU offload requires the upstream AdaLN cache; the last command prepares it under `ckpts/minimax-h3/adaln_cache`. Rebuild the cache after changing the checkpoint, inference steps, flow shifts, GPU architecture, or PyTorch version; the backend checks its manifest and does not overwrite an existing cache.
+Set `ART2SIM_H3_MODEL_DIR` to point at a different FL2VA directory.
 
 ## Sample and generate
-
-Use a new work directory for each sample:
 
 ```bash
 export MUJOCO_GL=egl
@@ -78,8 +65,33 @@ CUDA_VISIBLE_DEVICES=0 python -m cli.art2sim videogen \
   --output runs/robocasa_video/video.mp4 --seed 42
 ```
 
-`sample-robocasa` samples layout/style IDs and uses the seed for person placement and camera candidates. It writes `first_frame.png`, person/target masks, `scene.json` with the selected IDs and calibrated camera, the exported `scene.xml`/`state.npz`, and `prompt.txt`. It scales the person to 1.7 m with their feet on the floor. The selected appliance must exist in the sampled layout; failed placement or camera sampling is reported, so choose another seed/layout when necessary. Use `--fixture Fridge`, `HingeCabinet`, or `Drawer` for another interaction, and `--layout` / `--style` for a specific kitchen.
+`sample-robocasa` writes to the work directory:
 
-The MP4 is a generated video prior. It does not include the masks and contact annotations required by reconstruction case bundles. Preparing those annotations is a separate step.
+| File | Content |
+| --- | --- |
+| `first_frame.png` | rendered first frame |
+| `prompt.txt` | text prompt for H3 |
+| `scene.json` | seed, layout and style IDs, fixture, person placement, calibrated camera |
+| `scene.xml`, `state.npz` | exported MuJoCo scene |
+| `human_mask.png`, `target_mask.png` | person and target fixture masks |
 
-For your own image, the existing command also accepts `--prompt "..."`. Images are resized with their aspect ratio preserved and edge padding to the H3 canvas. CFG-distilled H3 does not accept `--negative-prompt`; a custom `--runner` can still implement that interface.
+The person is scaled to 1.7 m with feet on the floor. The seed controls person placement and camera candidates.
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `--fixture` | `Microwave`, `Fridge`, `HingeCabinet`, `Drawer` | `Microwave` |
+| `--layout` | 1–60 | sampled |
+| `--style` | 1–60 | sampled |
+| `--seed` | integer | 42 |
+
+## Use your own first frame
+
+`videogen` accepts any image and prompt. The prompt below is the template that `sample-robocasa` writes to `prompt.txt`:
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python -m cli.art2sim videogen \
+  --first-frame my_frame.png --output my_video.mp4 --prompt \
+  "A fixed tripod shot in a realistic kitchen. Exactly one adult reaches for the handle and pulls the microwave door open in one smooth motion, then holds it open. Keep the entire body visible. Preserve the person's identity, clothes, kitchen layout and rigid appliance geometry. Natural full-body movement and stable hand contact. The camera stays completely still: no pan, tilt, zoom, reframing or cuts. No other people."
+```
+
+The image is resized to the 832×544 canvas, preserving aspect ratio and padding the edges.

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import getpass
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SMPLX_MODEL = ROOT / "ckpts/body_model/smplx/SMPLX_NEUTRAL.npz"
@@ -25,6 +27,8 @@ def parser() -> argparse.ArgumentParser:
         stage.add_argument("--work-dir", required=True, type=Path)
         stage.add_argument("--smplx-model", default=SMPLX_MODEL, type=Path)
         stage.add_argument("--device", default="cuda", help="CUDA device, for example cuda:1")
+        stage.add_argument("--vlm-base-url", help="User-selected OpenAI-compatible API base URL")
+        stage.add_argument("--vlm-model", help="Vision model for finger contact labeling")
 
     recon = commands.add_parser("recon", help="Reconstruct from a preprocessed case")
     recon.add_argument("--work-dir", required=True, type=Path)
@@ -85,6 +89,29 @@ def main() -> None:
             print(f"Open http://{args.host}:{args.port}", flush=True)
             viewer.run_forever()
         else:
+            contact_vlm = None
+            if args.command in {"preprocess", "run"} and (args.vlm_base_url or args.vlm_model):
+                if not args.vlm_base_url or not args.vlm_model:
+                    cli.error("Contact labeling needs both --vlm-base-url and --vlm-model.")
+                url = urlsplit(args.vlm_base_url)
+                if url.scheme not in ("http", "https") or not url.hostname or url.username or url.password or url.query:
+                    cli.error("Pass an HTTP(S) API base URL without credentials or query parameters.")
+                if url.scheme == "http" and url.hostname not in ("localhost", "127.0.0.1", "::1"):
+                    cli.error("Use HTTPS for a remote contact-labeling provider.")
+                try:
+                    from openai import OpenAI
+                except ImportError:
+                    cli.error("Install the optional VLM client with uv pip install openai.")
+                key = os.environ.get("ART2SIM_VLM_API_KEY")
+                if key is None:
+                    key = getpass.getpass("Contact VLM API key: ")
+                if not key.strip():
+                    cli.error("Provide a contact VLM API key.")
+                contact_vlm = (OpenAI(
+                    base_url=args.vlm_base_url, api_key=key, max_retries=0, timeout=90,
+                ), args.vlm_model)
+                del key
+
             os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
             import torch
 
@@ -113,6 +140,8 @@ def main() -> None:
                         if any(stored[name] != value for name, value in input_state.items()):
                             raise ValueError(f"Work directory belongs to a different case or environment: {work_dir}")
                         prepare = not stored["ready"]
+                        if not prepare and contact_vlm is not None:
+                            raise ValueError("Use a fresh work directory to generate new contact labels.")
                 else:
                     state = json.loads(marker.read_text(encoding="utf-8"))
                     if not state["ready"]:
@@ -125,14 +154,20 @@ def main() -> None:
                 torch.cuda.set_device(torch.device("cuda:0" if device == "cuda" else device))
                 config, annotations, object_input = configure_case(
                     case, work_dir, smplx_model, device, require_annotations=prepare,
+                    infer_contact=contact_vlm is not None,
                 )
+                if not prepare and args.command != "recon" and config["dataset"] == "d3dhoi":
+                    from pipeline.hoi_reconstructor import _camera_gravity_complete
+
+                    if not _camera_gravity_complete({"camera_dir": work_dir / "preprocess/camera"}, config):
+                        raise ValueError("Cached D3D-HOI gravity frame is invalid or has changed. Use a fresh work directory.")
                 if prepare:
                     if not marker.exists():
                         with marker.open("x", encoding="utf-8") as file:
                             json.dump({**input_state, "ready": False}, file, indent=2)
                     result = run_reconstruction_preprocess(
                         config, video_path=Path(config["observation"]["source_uri"]), output_dir=work_dir,
-                        object_input=object_input, annotations=annotations,
+                        object_input=object_input, annotations=annotations, contact_vlm=contact_vlm,
                     )
                     temporary = marker.with_suffix(".tmp")
                     temporary.write_text(json.dumps({**input_state, "ready": True}, indent=2) + "\n", encoding="utf-8")

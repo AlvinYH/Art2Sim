@@ -1,12 +1,11 @@
 """Sample and render a full-body RoboCasa first frame for image-to-video.
 
 Uses the scene export, collision envelope, and camera conventions of the
-ArtHOI4D RoboCasa scripts without their batch curation or physics stages.
+RoboCasa-based scene sampling scripts, without batch curation or physics stages.
 """
 
 import json
 import os
-from pathlib import Path
 import xml.etree.ElementTree as ET
 
 os.environ.setdefault("MUJOCO_GL", "egl")

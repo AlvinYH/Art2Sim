@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from pipeline.reconstruction.optimization.solver.state import ObjectState
-from pipeline.utils.geom_utils import axis_angle_to_rotation_matrix, rotation_matrix_to_axis_angle
+from pipeline.utils.rotation import axis_angle_to_rotation_matrix, rotation_matrix_to_axis_angle
 
 
 def project_world_rotation_to_floor_yaw(rotation_world: np.ndarray) -> np.ndarray:

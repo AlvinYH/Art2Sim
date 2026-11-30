@@ -45,7 +45,6 @@ def run_object_init(
     source_uri = Path(object_input.object_source_uri).expanduser().resolve()
 
     preprocess_cfg = config["reconstruction"]["preprocess"]
-    object_init_cfg = preprocess_cfg["object_init"]
     debug_mode = bool(preprocess_cfg["debug_mode"])
     result_path = video_dir / "object_init" / "result.json"
     if result_path.is_file() and not bool(preprocess_cfg["overwrite"]):
@@ -72,12 +71,6 @@ def run_object_init(
     }
     if "pose_trajectory" in support:
         result["pose_trajectory"] = support["pose_trajectory"]
-    if "foundation_pose_keyframes" in support:
-        # Keep the selected keyframes top-level so downstream tools can
-        # establish the trajectory provenance without parsing support geometry.
-        result["keyframes"] = support["foundation_pose_keyframes"]
-    if "foundation_pose_keyframe_candidates" in support:
-        result["keyframe_candidates"] = support["foundation_pose_keyframe_candidates"]
 
     result_path = write_object_init_result(video_dir, result)
     print(

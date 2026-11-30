@@ -49,7 +49,7 @@ def load_canonical_motion(motion_result_path: str | Path) -> dict[str, Any]:
     if not motion_result_path.is_file():
         raise FileNotFoundError(f"motion result not found: {motion_result_path}")
     # Some cached torch pickles were written with NumPy 2.x module names but
-    # are read in the arthoi4d NumPy 1.x environment.
+    # are read in the NumPy 1.x reconstruction environment.
     if "numpy._core" not in sys.modules:
         try:
             import numpy.core as np_core

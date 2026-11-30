@@ -19,7 +19,7 @@ from pipeline.reconstruction.optimization.solver.state import (
     make_object_state,
 )
 from pipeline.reconstruction.preprocess.camera.io import load_camera_meta
-from pipeline.utils.geom_utils import rotation_matrix_to_axis_angle
+from pipeline.utils.rotation import rotation_matrix_to_axis_angle
 from pipeline.utils.world_utils import derive_smpl_params_incam, load_canonical_motion
 
 _RECON_EXPORT_REVOLUTE_CLAMP_TOLERANCE_RAD = 0.25

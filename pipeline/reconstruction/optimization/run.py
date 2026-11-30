@@ -667,13 +667,11 @@ def run_optimization_from_config(args, cfg: DictConfig) -> None:
         if support_plane_source != "":
             raise RuntimeError("world.support.geometry_type='' requires world.support.plane_source=''")
     elif support_geometry == "plane":
-        if support_plane_source not in {"floor", "fp_init_bottom"}:
+        if support_plane_source != "floor":
             raise RuntimeError(
                 "world.support.geometry_type='plane' requires world.support.plane_source "
-                f"to be 'floor' or 'fp_init_bottom', got {support_plane_source!r}"
+                f"to be 'floor', got {support_plane_source!r}"
             )
-        if support_plane_source == "fp_init_bottom" and cfg.preprocess.object_init.method != "foundation_pose":
-            raise RuntimeError("world.support.plane_source='fp_init_bottom' requires object_init.method='foundation_pose'")
     else:
         raise RuntimeError(f"Unsupported world.support.geometry_type: {support_geometry!r}")
     if (

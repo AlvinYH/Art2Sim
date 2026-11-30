@@ -30,7 +30,10 @@ def _set_upright_target(mapping: dict, target: str) -> None:
             _set_upright_target(value, target)
 
 
-def configure_case(case_path: Path, work_dir: Path, smplx_model: Path, device: str, *, require_annotations: bool):
+def configure_case(
+    case_path: Path, work_dir: Path, smplx_model: Path, device: str, *,
+    require_annotations: bool, infer_contact: bool = False,
+):
     from omegaconf import OmegaConf
 
     from pipeline.reconstruction.runtime import materialize_reconstruction_runtime
@@ -47,6 +50,8 @@ def configure_case(case_path: Path, work_dir: Path, smplx_model: Path, device: s
     video = _path(case_path, case["video"], directory=False) if require_annotations else case_path.parent / case["video"]
     annotation_values = case["annotations"]
     required = REQUIRED_ANNOTATIONS if require_annotations else {"contact_vertices"}
+    if infer_contact:
+        required = required - {"contact_labels"}
     if missing := required.difference(annotation_values):
         raise ValueError(f"Missing case annotation paths: {', '.join(sorted(missing))}")
     annotations = {
@@ -62,6 +67,15 @@ def configure_case(case_path: Path, work_dir: Path, smplx_model: Path, device: s
         if type(floor_supported) is not bool:
             raise ValueError("D3D-HOI world.floor_supported must be a boolean")
         world = {"floor_supported": floor_supported}
+        if "gravity_frame_source" in case["world"]:
+            source = case["world"]["gravity_frame_source"]
+            if source not in ("ground_plane", "table_plane", "camera_upright"):
+                raise ValueError(
+                    "D3D-HOI world.gravity_frame_source must be ground_plane, table_plane, or camera_upright"
+                )
+            world["gravity_frame_source"] = source
+        if "table_plane_prompt" in case["world"]:
+            world["table_plane_prompt"] = case["world"]["table_plane_prompt"]
     else:
         world = {"robocasa_case_json": str(case_path)}
     inventory = {

@@ -30,8 +30,8 @@ def build_smplx_model(
     }
 
     # Original construction path kept for reference. We wrap model creation with a
-    # temporary CPU default tensor type because earlier pipeline stages (notably
-    # FoundationPose helpers) may switch the global default to CUDA tensors.
+    # temporary CPU default tensor type because earlier pipeline stages (for example
+    # third-party helpers) may switch the global default to CUDA tensors.
     # That can make `smplx.create(...)` materialize CUDA tensors internally and
     # later fail inside NumPy concatenation with:
     # `TypeError: can't convert cuda:0 device type tensor to numpy`.

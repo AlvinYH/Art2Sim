@@ -59,24 +59,6 @@ def load_object_init_result(video_dir: Path) -> dict:
     return result
 
 
-def load_fp_support_plane_world(video_dir: Path) -> tuple[np.ndarray, float]:
-    """Load the FoundationPose bottom plane in reconstruction world coordinates."""
-    from pipeline.reconstruction.preprocess.camera.io import load_camera_meta
-
-    result = load_object_init_result(video_dir)
-    camera = load_camera_meta(video_dir)
-    normal_cam = np.asarray(result["support"]["normal_cam"], dtype=np.float32)
-    centroid_cam = np.asarray(result["support"]["centroid_cam"], dtype=np.float32)
-    transform = np.asarray(camera["extrinsics"]["T_c2w"], dtype=np.float32).reshape(4, 4)
-    normal_world = transform[:3, :3] @ normal_cam
-    normal_norm = float(np.linalg.norm(normal_world))
-    if normal_norm < 1.0e-8:
-        raise RuntimeError("FoundationPose bottom normal must be non-zero")
-    normal_world /= normal_norm
-    centroid_world = transform[:3, :3] @ centroid_cam + transform[:3, 3]
-    return normal_world, float(np.dot(normal_world, centroid_world))
-
-
 def write_object_init_result(video_dir: Path, result: dict) -> Path:
     """Atomically write the one persisted result."""
     path = Path(video_dir).expanduser().resolve() / "object_init" / "result.json"

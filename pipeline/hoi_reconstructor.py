@@ -17,10 +17,8 @@ if "CUBLAS_WORKSPACE_CONFIG" not in os.environ:
 
 import cv2
 import numpy as np
-import torch
 from omegaconf import OmegaConf
 
-from pipeline.utils.io import save_mask
 
 _IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 _VALID_SOURCE_DOMAINS = {"real", "synthetic"}
@@ -444,9 +442,6 @@ def _finalize_sam3d_body_world(paths: dict[str, Path], config) -> None:
         raise RuntimeError(f"sam3d_body world finalize requires motion.model='sam3d_body', got {motion_cfg['model']!r}")
     if not (paths["motion_dir"] / "incam_result.pt").is_file():
         raise RuntimeError(f"SAM3D-Body incam result missing before world finalize: {paths['motion_dir'] / 'incam_result.pt'}")
-    if str(config["world"]["gravity_frame_source"]).strip() == "fp_init_bottom":
-        if not (paths["object_init_dir"] / "result.json").is_file():
-            raise RuntimeError(f"Object init missing before fp_init_bottom world finalize: {paths['object_init_dir'] / 'result.json'}")
 
     from pipeline.reconstruction.preprocess.human.sam3d_body import finalize_sam3d_body_world
 
@@ -544,7 +539,27 @@ def _camera_gravity_complete(paths: dict[str, Path], config) -> bool:
         return True
     if "source" not in extrinsics:
         return False
-    return str(extrinsics["source"]) == str(config["world"]["gravity_frame_source"])
+    source = config["world"]["gravity_frame_source"]
+    if extrinsics["source"] != source:
+        return False
+    from pipeline.reconstruction.preprocess.camera.io import _as_gravity_transform
+
+    try:
+        c2w = _as_gravity_transform(extrinsics["T_c2w"], name="gravity T_c2w")
+        w2c = _as_gravity_transform(extrinsics["T_w2c"], name="gravity T_w2c")
+        if source == "camera_upright":
+            normal = np.array([0.0, -1.0, 0.0])
+        else:
+            plane_key = "depth_ground_plane" if source == "ground_plane" else "table_plane"
+            normal = np.asarray(payload["scene"][plane_key]["normal"], dtype=float).reshape(3)
+    except (KeyError, RuntimeError, TypeError, ValueError):
+        return False
+    norm = np.linalg.norm(normal)
+    return (
+        np.isfinite(norm) and norm > 1e-8
+        and np.allclose(c2w @ w2c, np.eye(4), atol=2.0e-5, rtol=0)
+        and np.allclose(c2w[:3, :3] @ (normal / norm), [0, 0, 1], atol=2.0e-5, rtol=0)
+    )
 
 
 def _depth_consumers_will_refresh(config) -> bool:
@@ -650,16 +665,17 @@ def _install_case_annotations(paths, runtime, annotations):
             continue
         source = annotations[name]
         filenames = {path.name for path in source.glob("*.png")}
-        if not filenames or not filenames <= expected or (name != "ground_mask_dir" and filenames != expected):
+        if "00000.png" not in filenames or not filenames <= expected or (name != "ground_mask_dir" and filenames != expected):
             raise ValueError(f"Invalid mask frame sequence: {source} for {num_frames} video frames")
         for filename in sorted(filenames):
             mask = cv2.imread(str(source / filename), cv2.IMREAD_GRAYSCALE)
             if mask is None or mask.shape != (runtime["image_height"], runtime["image_width"]):
                 raise ValueError(f"Mask dimensions must match the video: {source / filename}")
             shutil.copyfile(source / filename, paths[name] / filename)
-    labels = annotations["contact_labels"]
-    load_contact_labels(labels, expected_num_frames=num_frames)
-    shutil.copyfile(labels, paths["contact_dir"] / "contact_labels.npz")
+    if "contact_labels" in annotations:
+        labels = annotations["contact_labels"]
+        load_contact_labels(labels, expected_num_frames=num_frames)
+        shutil.copyfile(labels, paths["contact_dir"] / "contact_labels.npz")
     shutil.copyfile(annotations["active_joints"], paths["active_joint_dir"] / "result.json")
 
 
@@ -681,10 +697,13 @@ def _estimate_depth_and_human(paths, config, timing):
 
 
 def _preprocess_d3dhoi(paths, config, timing, object_input):
+    if (paths["motion_dir"] / "result.pt").is_file() and not _camera_gravity_complete(paths, config):
+        raise ValueError("Existing D3D-HOI motion uses a different or invalid gravity frame. Use a fresh work directory.")
     _estimate_depth_and_human(paths, config, timing)
+    # Track lifting stays in camera coordinates, and table-plane fitting uses the 2D tracks.
+    timing.run("tracks", lambda: _run_tracks(paths, config))
     timing.run("gravity_frame", lambda: _run_gravity_frame(paths, config))
     timing.run("motion_world_finalize", lambda: _finalize_sam3d_body_world(paths, config))
-    timing.run("tracks", lambda: _run_tracks(paths, config))
     timing.run("object_init", lambda: _initialize_d3dhoi_object(paths, config, object_input))
 
 
@@ -699,8 +718,12 @@ def _preprocess_robocasa(paths, runtime, config, timing, object_input):
     timing.run("object_init", lambda: initialize_object(preprocess_dir, config, object_input))
 
 
-def run_reconstruction_preprocess(config, *, video_path: Path, output_dir: Path, object_input, annotations):
+def run_reconstruction_preprocess(
+    config, *, video_path: Path, output_dir: Path, object_input, annotations, contact_vlm=None,
+):
     """Read the case annotations and produce the observations consumed by the solver."""
+    if contact_vlm is None and "contact_labels" not in annotations:
+        raise ValueError("Provide annotations.contact_labels or select a contact VLM.")
     timing = _PreprocessTimingRecorder(output_dir=output_dir, config=config)
     paths, runtime = timing.run(
         "prepare_frames", lambda: _prepare_preprocess_dir(output_dir, video_path, config),
@@ -714,6 +737,15 @@ def run_reconstruction_preprocess(config, *, video_path: Path, output_dir: Path,
         _preprocess_robocasa(paths, runtime, config, timing, object_input)
     else:
         raise ValueError(f"Unsupported reconstruction dataset: {dataset}")
+    if contact_vlm is not None:
+        from pipeline.reconstruction.preprocess.contact.hmr import infer_contact_labels
+
+        timing.run("contact_labels", lambda: infer_contact_labels(
+            paths["preprocess_dir"],
+            Path(config["reconstruction"]["preprocess"]["motion"]["sam3d_body"]["smplx_model_path"]),
+            contact_vlm,
+            paths["contact_dir"] / "contact_labels.npz",
+        ))
     timing.run("depth_cleanup", lambda: _cleanup_dense_depth(paths, config))
     timing.complete(num_frames=int(runtime["num_frames"]), fps=float(runtime["fps"]))
     return paths["preprocess_dir"]

@@ -8,7 +8,6 @@ import numpy as np
 import torch
 
 from pipeline.reconstruction.optimization.solver.losses import (
-    LossTerms,
     merge_losses,
     compute_batched_penetration_losses_kaolin,
     compute_full_sequence_joint_smooth_loss,
@@ -25,7 +24,6 @@ from pipeline.reconstruction.optimization.solver.state import (
     ObjectState,
     apply_joint_prefix_initial_values,
     apply_joint_optimization_mask,
-    build_sequence_state,
     clone_optim_tensor,
     restore_fixed_joints,
     restore_joint_prefix_initial_values,
